@@ -9,7 +9,7 @@ import * as r from "../util/result.ts"
 import * as zod from "../util/zod.ts"
 import * as spec from "./spec.ts"
 import type {ResolveToolsOptions} from "./tools.ts"
-import {resolveTools} from "./tools.ts"
+import {availableTools, resolveTools} from "./tools.ts"
 
 export type Settings = {
   dynamic: boolean
@@ -165,7 +165,7 @@ export class SettingsParser {
     } else if (h && h.enabledTools !== undefined) {
       o.enabledTools = h.enabledTools
     } else {
-      o.enabledTools = this.defaultTools
+      o.enabledTools = []
     }
 
     if (q && q.disabledTools !== undefined) {
@@ -174,6 +174,14 @@ export class SettingsParser {
       o.disabledTools = h.disabledTools
     } else {
       o.disabledTools = []
+    }
+
+    // A request toolset brings all its tools, including those that the global
+    // configuration disabled.
+    for (const n of availableTools) {
+      if (!this.defaultTools.includes(n)) {
+        o.disabledTools.push(n)
+      }
     }
 
     const t = resolveTools(o)

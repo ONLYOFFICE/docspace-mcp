@@ -111,6 +111,28 @@ void test.suite("settings parser", () => {
     assert.ok(!s.v.tools.includes("delete_file"))
   })
 
+  void test("accepts all in the query", () => {
+    const p = setup()
+    const s = p.parse(request({toolsets: "all"}, {}))
+    assert.ok(s.err === undefined)
+    assert.deepEqual(s.v, p.parse(request({}, {})).v)
+  })
+
+  void test("limits all to the global toolsets", () => {
+    const g = {toolsets: ["files"], enabledTools: ["get_all_people"], disabledTools: ["delete_file"]}
+    const p = setup(g)
+    const s = p.parse(request({}, {"x-mcp-toolsets": "all"}))
+    assert.ok(s.err === undefined)
+    assert.deepEqual(s.v.toolsets, ["files", "people"])
+    assert.deepEqual(s.v.tools, resolveTools({...g}).tools)
+  })
+
+  void test("does not return all among the resolved toolsets", () => {
+    const t = resolveTools({toolsets: ["all"], enabledTools: [], disabledTools: []})
+    assert.ok(!t.toolsets.includes("all"))
+    assert.deepEqual(t.toolsets, mcp.regularToolsets.map((s) => s.name))
+  })
+
   void test("does not return tools of a toolset enabled globally only in part", () => {
     const p = setup({toolsets: ["files"], enabledTools: ["get_all_people"]})
     const s = p.parse(request({}, {"x-mcp-toolsets": "people"}))

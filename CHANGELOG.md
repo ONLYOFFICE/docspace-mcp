@@ -89,6 +89,10 @@ Changelog] format and adhering to [Semantic Versioning].
   a requested toolset no longer brings back tools disabled in
   `DOCSPACE_DISABLED_TOOLS`, which HTTP sessions did not respect even without
   request settings. Both regressed in version 3.1.0 ([cabffba]).
+- Accept `all` in the `toolsets` query parameter and the `X-Mcp-Toolsets`
+  header whatever toolsets the global configuration enables. It now includes
+  every toolset available globally. Before, it was rejected and the session
+  was not created unless `DOCSPACE_TOOLSETS` was `all`.
 
 ## [3.4.1] - 2026-11-19
 

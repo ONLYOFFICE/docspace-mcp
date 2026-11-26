@@ -118,4 +118,20 @@ void test.suite("settings parser", () => {
     assert.deepEqual(s.v.toolsets, ["people"])
     assert.deepEqual(s.v.tools, ["get_all_people"])
   })
+
+  void test("does not return adjacent toolsets left without tools", () => {
+    const t = resolveTools({
+      toolsets: ["files", "folders", "rooms", "people"],
+      enabledTools: [],
+      disabledTools: [...toolsetTools("folders"), ...toolsetTools("rooms")],
+    })
+    assert.deepEqual(t.toolsets, ["files", "people"])
+  })
+
+  void test("does not return toolsets left without tools by the request", () => {
+    const p = setup({toolsets: ["files"], enabledTools: ["get_all_people", "create_folder"]})
+    const s = p.parse(request({}, {"x-mcp-disabled-tools": "get_all_people,create_folder"}))
+    assert.ok(s.err === undefined)
+    assert.deepEqual(s.v.toolsets, ["files"])
+  })
 })

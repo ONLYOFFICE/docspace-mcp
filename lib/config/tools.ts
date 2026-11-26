@@ -90,7 +90,8 @@ export function resolveTools(o: ResolveToolsOptions): ResolveToolsResult {
     }
   }
 
-  for (const sn of x) {
+  // Iterate over a copy, since splicing x would skip the next toolset.
+  for (const sn of [...x]) {
     for (const s of mcp.regularToolsets) {
       if (s.name === sn) {
         let h = false

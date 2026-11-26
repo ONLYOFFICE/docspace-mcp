@@ -83,6 +83,12 @@ Changelog] format and adhering to [Semantic Versioning].
   rejected and the session was not created. They now accept the same values as
   the `X-Mcp-Toolsets`, `X-Mcp-Enabled-Tools` and `X-Mcp-Disabled-Tools`
   headers ([f54d135]).
+- Limit the tools of a session to the toolsets in the `toolsets` query
+  parameter or the `X-Mcp-Toolsets` header. When the request did not set
+  enabled tools, every tool of the global configuration was added back. Also,
+  a requested toolset no longer brings back tools disabled in
+  `DOCSPACE_DISABLED_TOOLS`, which HTTP sessions did not respect even without
+  request settings. Both regressed in version 3.1.0.
 
 ## [3.4.1] - 2026-11-19
 

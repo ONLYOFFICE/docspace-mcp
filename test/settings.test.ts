@@ -5,11 +5,13 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 import type express from "express"
+import type {ResolveToolsOptions} from "../lib/config/tools.ts"
 import {resolveTools} from "../lib/config/tools.ts"
 import * as config from "../lib/config.ts"
+import * as mcp from "../lib/mcp.ts"
 
-function setup(): config.SettingsParser {
-  const t = resolveTools({toolsets: ["all"], enabledTools: [], disabledTools: []})
+function setup(g?: Partial<ResolveToolsOptions>): config.SettingsParser {
+  const t = resolveTools({toolsets: ["all"], enabledTools: [], disabledTools: [], ...g})
   return new config.SettingsParser({
     defaultDynamic: false,
     defaultToolsets: t.toolsets,
@@ -21,6 +23,12 @@ function setup(): config.SettingsParser {
 
 function request(query: Record<string, string>, headers: Record<string, string>): express.Request {
   return {query, headers} as unknown as express.Request
+}
+
+function toolsetTools(n: string): string[] {
+  const s = mcp.regularToolsets.find((s) => s.name === n)
+  assert.ok(s)
+  return s.tools.map((t) => t.name)
 }
 
 void test.suite("settings parser", () => {
@@ -58,5 +66,56 @@ void test.suite("settings parser", () => {
     assert.ok(q.err === undefined)
     assert.ok(h.err === undefined)
     assert.deepEqual(q.v, h.v)
+  })
+
+  void test("uses the global tools without request settings", () => {
+    const g = {toolsets: ["files"], enabledTools: ["get_all_people"], disabledTools: ["delete_file"]}
+    const p = setup(g)
+    const s = p.parse(request({}, {}))
+    assert.ok(s.err === undefined)
+    assert.deepEqual(s.v.tools, resolveTools({...g}).tools)
+  })
+
+  void test("limits the tools to the toolsets in the query", () => {
+    const p = setup()
+    const s = p.parse(request({toolsets: "files"}, {}))
+    assert.ok(s.err === undefined)
+    assert.deepEqual(s.v.toolsets, ["files"])
+    assert.deepEqual(s.v.tools, toolsetTools("files"))
+  })
+
+  void test("limits the tools to the toolsets in the header", () => {
+    const p = setup()
+    const s = p.parse(request({}, {"x-mcp-toolsets": "files"}))
+    assert.ok(s.err === undefined)
+    assert.deepEqual(s.v.toolsets, ["files"])
+    assert.deepEqual(s.v.tools, toolsetTools("files"))
+  })
+
+  void test("combines toolsets, enabled and disabled tools in the header", () => {
+    const p = setup()
+    const s = p.parse(request({}, {
+      "x-mcp-toolsets": "files",
+      "x-mcp-enabled-tools": "get_all_people",
+      "x-mcp-disabled-tools": "delete_file",
+    }))
+    assert.ok(s.err === undefined)
+    assert.deepEqual(s.v.toolsets, ["files", "people"])
+    assert.deepEqual(s.v.tools, [...toolsetTools("files").filter((n) => n !== "delete_file"), "get_all_people"])
+  })
+
+  void test("does not return tools disabled globally", () => {
+    const p = setup({disabledTools: ["delete_file"]})
+    const s = p.parse(request({}, {"x-mcp-toolsets": "files"}))
+    assert.ok(s.err === undefined)
+    assert.ok(!s.v.tools.includes("delete_file"))
+  })
+
+  void test("does not return tools of a toolset enabled globally only in part", () => {
+    const p = setup({toolsets: ["files"], enabledTools: ["get_all_people"]})
+    const s = p.parse(request({}, {"x-mcp-toolsets": "people"}))
+    assert.ok(s.err === undefined)
+    assert.deepEqual(s.v.toolsets, ["people"])
+    assert.deepEqual(s.v.tools, ["get_all_people"])
   })
 })

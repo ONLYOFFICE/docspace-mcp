@@ -89,6 +89,10 @@ Changelog] format and adhering to [Semantic Versioning].
   a requested toolset no longer brings back tools disabled in
   `DOCSPACE_DISABLED_TOOLS`, which HTTP sessions did not respect even without
   request settings. Both regressed in version 3.1.0 ([cabffba]).
+- Pass the `culture` option of the `set_room_security` tool to ONLYOFFICE Apps,
+  so the invitation email uses the requested language rather than the language
+  of each recipient. The tool accepted the option but never sent it. Its
+  description now gives the expected format, such as `en-US`.
 
 ## [3.4.1] - 2026-11-19
 

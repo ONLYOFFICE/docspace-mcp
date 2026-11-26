@@ -437,7 +437,7 @@ const SetRoomSecurityInputSchema = z.object({
   culture: z.
     string().
     optional().
-    describe("The languages to use for the invitation."),
+    describe("The language of the invitation email, as a portal culture name such as en-US. If omitted, each email is sent in the language of its recipient."),
   filters: core.SetRoomSecurityFiltersSchema.describe("The filters to apply to the room security info."),
 })
 
@@ -1940,6 +1940,7 @@ export class Server {
       invitations: pr.data.invitations,
       notify: pr.data.notify,
       message: pr.data.message,
+      culture: pr.data.culture,
     }
 
     const sr = await this.client.files.setRoomSecurity(pr.data.roomId, so, pr.data.filters)

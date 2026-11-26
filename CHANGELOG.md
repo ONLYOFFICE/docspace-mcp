@@ -88,7 +88,7 @@ Changelog] format and adhering to [Semantic Versioning].
   enabled tools, every tool of the global configuration was added back. Also,
   a requested toolset no longer brings back tools disabled in
   `DOCSPACE_DISABLED_TOOLS`, which HTTP sessions did not respect even without
-  request settings. Both regressed in version 3.1.0.
+  request settings. Both regressed in version 3.1.0 ([cabffba]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -483,6 +483,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[cabffba]: https://github.com/onlyoffice/docspace-mcp/commit/cabffba6ac858db68f87e00828edc018acee5c47/
 [f54d135]: https://github.com/onlyoffice/docspace-mcp/commit/f54d1355b6cfa1e42705a7ee344631750e03d150/
 [3dbe135]: https://github.com/onlyoffice/docspace-mcp/commit/3dbe1355b347ec374c8a23a3ddc06ca584998e23/
 [5daa233]: https://github.com/onlyoffice/docspace-mcp/commit/5daa233e91eed96575829148e3e1de141381dad2/

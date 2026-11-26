@@ -93,6 +93,10 @@ Changelog] format and adhering to [Semantic Versioning].
   header whatever toolsets the global configuration enables. It now includes
   every toolset available globally. Before, it was rejected and the session
   was not created unless `DOCSPACE_TOOLSETS` was `all` ([fcbdf2f]).
+- Pass the `culture` option of the `set_room_security` tool to ONLYOFFICE Apps,
+  so the invitation email uses the requested language rather than the language
+  of each recipient. The tool accepted the option but never sent it. Its
+  description now gives the expected format, such as `en-US` ([7e5e282]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -488,6 +492,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
 [fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/
+[7e5e282]: https://github.com/onlyoffice/docspace-mcp/commit/7e5e2827986e6f7b224ba8c53715492fd9d59748/
 [cabffba]: https://github.com/onlyoffice/docspace-mcp/commit/cabffba6ac858db68f87e00828edc018acee5c47/
 [f54d135]: https://github.com/onlyoffice/docspace-mcp/commit/f54d1355b6cfa1e42705a7ee344631750e03d150/
 [3dbe135]: https://github.com/onlyoffice/docspace-mcp/commit/3dbe1355b347ec374c8a23a3ddc06ca584998e23/

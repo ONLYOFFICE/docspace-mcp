@@ -46,11 +46,13 @@ export class SettingsParser {
 
     this.requestHeaders = []
 
+    const toolsetChoices = ["all", ...config.defaultToolsets]
+
     if (config.queryEnabled) {
       this.querySchema = z.
         object({
           [spec.dynamic.query]: z.string().optional().transform(zod.envOptionalBoolean()),
-          [spec.toolsets.query]: z.string().optional().transform(zod.envOptionalOptions(config.defaultToolsets)),
+          [spec.toolsets.query]: z.string().optional().transform(zod.envOptionalOptions(toolsetChoices)),
           [spec.enabledTools.query]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
           [spec.disabledTools.query]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
         }).
@@ -78,7 +80,7 @@ export class SettingsParser {
       this.headerSchema = z.
         object({
           [dynamic]: z.string().optional().transform(zod.envOptionalBoolean()),
-          [toolsets]: z.string().optional().transform(zod.envOptionalOptions(config.defaultToolsets)),
+          [toolsets]: z.string().optional().transform(zod.envOptionalOptions(toolsetChoices)),
           [enabledTools]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
           [disabledTools]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
         }).

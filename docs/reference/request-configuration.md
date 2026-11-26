@@ -29,7 +29,7 @@ Enables meta tools for dynamic tool selection. Complementary to `toolsets`, `ena
 
 #### toolsets
 
-Comma-separated list of toolsets to enable. Available toolsets depend on the global server configuration. Mutually exclusive with `X-Mcp-Toolsets`.
+Comma-separated list of toolsets to enable. Available toolsets depend on the global server configuration. Use `all` to include every toolset available in it. Mutually exclusive with `X-Mcp-Toolsets`.
 
 | | |
 |---|---|
@@ -95,7 +95,7 @@ Enables meta tools for dynamic tool selection. Complementary to `X-Mcp-Toolsets`
 
 #### X-Mcp-Toolsets
 
-Comma-separated list of toolsets to enable. Available toolsets depend on the global server configuration. Mutually exclusive with `toolsets`.
+Comma-separated list of toolsets to enable. Available toolsets depend on the global server configuration. Use `all` to include every toolset available in it. Mutually exclusive with `toolsets`.
 
 | | |
 |---|---|

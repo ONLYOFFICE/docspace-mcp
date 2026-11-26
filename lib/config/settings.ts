@@ -50,9 +50,9 @@ export class SettingsParser {
       this.querySchema = z.
         object({
           [spec.dynamic.query]: z.string().optional().transform(zod.envOptionalBoolean()),
-          [spec.toolsets.query]: z.string().optional().transform(zod.envOptionalOptions([])),
-          [spec.enabledTools.query]: z.string().optional().transform(zod.envOptionalOptions([])),
-          [spec.disabledTools.query]: z.string().optional().transform(zod.envOptionalOptions([])),
+          [spec.toolsets.query]: z.string().optional().transform(zod.envOptionalOptions(config.defaultToolsets)),
+          [spec.enabledTools.query]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
+          [spec.disabledTools.query]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
         }).
         transform((o) => ({
           dynamic: o[spec.dynamic.query] as boolean | undefined,

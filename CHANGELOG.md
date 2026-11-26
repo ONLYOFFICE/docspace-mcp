@@ -78,6 +78,11 @@ Changelog] format and adhering to [Semantic Versioning].
   A request signal that had already aborted was not passed on, so the call
   still reached the portal, and `run_builder_script` could start a script that
   nobody waited for ([5daa233]).
+- Accept the `toolsets`, `enabled_tools` and `disabled_tools` query parameters.
+  They were checked against an empty list of allowed values, so any value was
+  rejected and the session was not created. They now accept the same values as
+  the `X-Mcp-Toolsets`, `X-Mcp-Enabled-Tools` and `X-Mcp-Disabled-Tools`
+  headers.
 
 ## [3.4.1] - 2026-11-19
 

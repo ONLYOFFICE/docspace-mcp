@@ -78,6 +78,11 @@ Changelog] format and adhering to [Semantic Versioning].
   A request signal that had already aborted was not passed on, so the call
   still reached the portal, and `run_builder_script` could start a script that
   nobody waited for ([5daa233]).
+- Accept the `toolsets`, `enabled_tools` and `disabled_tools` query parameters.
+  They were checked against an empty list of allowed values, so any value was
+  rejected and the session was not created. They now accept the same values as
+  the `X-Mcp-Toolsets`, `X-Mcp-Enabled-Tools` and `X-Mcp-Disabled-Tools`
+  headers ([f54d135]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -472,6 +477,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[f54d135]: https://github.com/onlyoffice/docspace-mcp/commit/f54d1355b6cfa1e42705a7ee344631750e03d150/
 [3dbe135]: https://github.com/onlyoffice/docspace-mcp/commit/3dbe1355b347ec374c8a23a3ddc06ca584998e23/
 [5daa233]: https://github.com/onlyoffice/docspace-mcp/commit/5daa233e91eed96575829148e3e1de141381dad2/
 [e4b1fd9]: https://github.com/onlyoffice/docspace-mcp/commit/e4b1fd9e4c287bff61a0e03bac75392c1b2cfe07/

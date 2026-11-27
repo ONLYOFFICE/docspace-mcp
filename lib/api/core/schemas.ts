@@ -288,6 +288,7 @@ export const RoomTypeSchema = z.union([
  */
 export const UpdateRoomRequestSchema = z.object({
   title: z.string().optional(),
+  saveFormAsXLSX: z.boolean().optional(),
 })
 
 /**

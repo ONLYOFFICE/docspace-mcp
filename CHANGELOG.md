@@ -42,9 +42,25 @@ Changelog] format and adhering to [Semantic Versioning].
   when a host directory is mounted as the uploads directory and its host path
   is passed in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
   `prepare_local_upload` returns the file paths ([6b23e2e]).
+- Add the `forms` toolset for form spaces of the Forms app, called Form Filling
+  rooms before ONLYOFFICE Apps 4.0. Since 4.0 the portal lists them only in the
+  Forms app, so `get_rooms_folder` did not find them by default, even a form
+  space the assistant had just created. The toolset has the `get_forms_folder`,
+  `create_form_space`, `get_form_space_info`, `update_form_space`,
+  `set_form_space_security` and `get_form_space_security_info` tools.
+  `get_forms_folder` also lists form space templates.
+  `create_form_space` and `update_form_space` set whether the form space
+  collects the results of filled forms into an XLSX spreadsheet.
+  `set_form_space_security` accepts only the access levels of a form space.
+  The toolset has no tool to archive a form space, since the Forms app has no
+  archive, and no tool to delete one yet.
 
 ### Changed
 
+- **Breaking** Remove the Form Filling room type (`1`) from the `create_room`
+  and `get_room_types` tools and from the `type` filter of `get_rooms_folder`.
+  Use the `forms` toolset for form spaces instead. If `DOCSPACE_TOOLSETS` lists
+  toolsets explicitly, add `forms` to it.
 - Refer to the "My documents" section as "Files" in the `get_my_folder` tool
   descriptions, mentioning the former name, and in the documentation. The tool
   name remains unchanged ([932fe9e]).

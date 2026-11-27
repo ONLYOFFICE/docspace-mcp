@@ -77,6 +77,9 @@ Changelog] format and adhering to [Semantic Versioning].
   `io.github.ONLYOFFICE/docspace` identifier, which remains unchanged. The
   entry and the MCP bundle now share the plugin description, and the entry
   links to the ONLYOFFICE website ([3dbe135]).
+- Refer to the "My documents" section as "Files" in the long description of
+  the plugin for Codex and the ChatGPT desktop app, and mention form spaces
+  there ([e793918]).
 
 ### Fixed
 
@@ -512,6 +515,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/
 [3616a06]: https://github.com/onlyoffice/docspace-mcp/commit/3616a0698b4720ac16b75a4f170534f20ff5ea55/
 [84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/
 [fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/

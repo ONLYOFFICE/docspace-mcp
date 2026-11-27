@@ -97,6 +97,11 @@ Changelog] format and adhering to [Semantic Versioning].
   so the invitation email uses the requested language rather than the language
   of each recipient. The tool accepted the option but never sent it. Its
   description now gives the expected format, such as `en-US` ([7e5e282]).
+- Send `Templates` instead of `Template` in the `searchArea` filter of the
+  `get_rooms_folder` tool. ONLYOFFICE Apps rejected `Template`, so room
+  templates could not be listed. The filter now describes each search area.
+  The `searchArea` filter of `get_folder_content` accepts the same values, and
+  also `Forms` and `FormTemplates` ([84df380]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -491,6 +496,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/
 [fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/
 [7e5e282]: https://github.com/onlyoffice/docspace-mcp/commit/7e5e2827986e6f7b224ba8c53715492fd9d59748/
 [cabffba]: https://github.com/onlyoffice/docspace-mcp/commit/cabffba6ac858db68f87e00828edc018acee5c47/

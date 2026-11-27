@@ -97,6 +97,11 @@ Changelog] format and adhering to [Semantic Versioning].
   so the invitation email uses the requested language rather than the language
   of each recipient. The tool accepted the option but never sent it. Its
   description now gives the expected format, such as `en-US` ([7e5e282]).
+- Send `Templates` instead of `Template` in the `searchArea` filter of the
+  `get_rooms_folder` tool. ONLYOFFICE Apps rejected `Template`, so room
+  templates could not be listed. The filter now describes each search area.
+  The `searchArea` filter of `get_folder_content` accepts the same values, and
+  also `Forms` and `FormTemplates`.
 
 ## [3.4.1] - 2026-11-19
 

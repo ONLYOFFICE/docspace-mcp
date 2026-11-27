@@ -89,6 +89,18 @@ const VirtualDataRoomInvitationAccessSchema = z.union([
   RoomInvitationAccessSchema._zod.def.options[7],
 ])
 
+const RoomsSearchAreaSchema = z.union([
+  z.literal("Active").describe("The rooms in use, except private rooms."),
+  z.literal("Archive").describe("The archived rooms, including archived form spaces."),
+  z.literal("Any").describe("All rooms in use and archived, including form spaces and AI agents."),
+  z.literal("RecentByLinks").describe("The rooms recently opened by links."),
+  z.literal("Templates").describe("The room templates."),
+])
+
+const GetRoomsFolderFiltersSchema = core.GetRoomsFolderFiltersSchema.extend({
+  searchArea: unionToEnum(RoomsSearchAreaSchema, "The section to list rooms from. Defaults to Active.").optional(),
+})
+
 const ArchiveRoomInputSchema = z.object({
   roomId: z.number().describe("The ID of the room to archive."),
 })
@@ -274,7 +286,7 @@ const GetRoomSecurityInfoOutputSchema = core.SuccessApiResponseSchema.extend({
 const GetRoomSecurityInfoOutputJsonSchema = z.toJSONSchema(GetRoomSecurityInfoOutputSchema)
 
 const GetRoomsFolderInputSchema = z.object({
-  filters: core.GetRoomsFolderFiltersSchema.describe("The filters to apply to the rooms folder."),
+  filters: GetRoomsFolderFiltersSchema.describe("The filters to apply to the rooms folder."),
 })
 
 const GetRoomsFolderInputJsonSchema = z.toJSONSchema(GetRoomsFolderInputSchema, {io: "input"})

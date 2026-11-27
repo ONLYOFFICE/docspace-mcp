@@ -53,14 +53,14 @@ Changelog] format and adhering to [Semantic Versioning].
   collects the results of filled forms into an XLSX spreadsheet.
   `set_form_space_security` accepts only the access levels of a form space.
   The toolset has no tool to archive a form space, since the Forms app has no
-  archive, and no tool to delete one yet.
+  archive, and no tool to delete one yet ([3616a06]).
 
 ### Changed
 
 - **Breaking** Remove the Form Filling room type (`1`) from the `create_room`
   and `get_room_types` tools and from the `type` filter of `get_rooms_folder`.
   Use the `forms` toolset for form spaces instead. If `DOCSPACE_TOOLSETS` lists
-  toolsets explicitly, add `forms` to it.
+  toolsets explicitly, add `forms` to it ([3616a06]).
 - Refer to the "My documents" section as "Files" in the `get_my_folder` tool
   descriptions, mentioning the former name, and in the documentation. The tool
   name remains unchanged ([932fe9e]).
@@ -512,6 +512,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[3616a06]: https://github.com/onlyoffice/docspace-mcp/commit/3616a0698b4720ac16b75a4f170534f20ff5ea55/
 [84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/
 [fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/
 [7e5e282]: https://github.com/onlyoffice/docspace-mcp/commit/7e5e2827986e6f7b224ba8c53715492fd9d59748/

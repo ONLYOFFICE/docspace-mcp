@@ -11,6 +11,7 @@ import * as core from "../api/core.ts"
 import type * as apiExtra from "../api/extra.ts"
 import * as officeApi from "../office-api.ts"
 import * as errors from "../util/errors.ts"
+import * as utilLocal from "../util/local.ts"
 import type * as mcp from "../util/mcp.ts"
 import * as r from "../util/result.ts"
 import {unionToEnum} from "../util/zod.ts"
@@ -51,12 +52,6 @@ const RoomInvitationAccessSchema = z.union([
   z.literal(9).describe("Room manager (Paid). Room managers can manage the assigned rooms, invite new users and assign roles below their level."),
   z.literal(10).describe("Editor. Operations with existing files: viewing, editing, form filling, reviewing, commenting."),
   z.literal(11).describe("Content creator. Content creators can create and edit files in the room, but can't manage users, or access settings."),
-])
-
-const FormFillingRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[4],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[7],
 ])
 
 const CollaborationRoomInvitationAccessSchema = z.union([
@@ -106,6 +101,50 @@ const AiProjectInvitationAccessSchema = z.union([
   z.literal(9).describe("Project manager (Paid). Project managers also change the project, its linked rooms and its model, and invite new users."),
 ])
 
+// The room manager and content creator descriptions follow the invitation
+// dialog of a form space, which differs from the one of other rooms.
+const FormSpaceInvitationAccessSchema = z.union([
+  RoomInvitationAccessSchema._zod.def.options[4],
+  z.literal(9).describe("Room manager (Paid). Room managers can manage the form space, upload forms, invite users and assign roles below their level, and have full access to the Complete and In Process folders. Only DocSpace admins and room admins can be assigned this role; users, guests, groups and people invited by email cannot."),
+  z.literal(11).describe("Content creator. Content creators can upload forms to the form space and have full access to the Complete and In Process folders."),
+])
+
+const SetFormSpaceSecurityAccessSchema = z.union([
+  z.literal(0).describe("None. No access to the form space."),
+  ...FormSpaceInvitationAccessSchema.options,
+])
+
+// Form Filling rooms (type 1) belong to the Forms app since ONLYOFFICE Apps
+// 4.0 and are handled by the forms toolset.
+const RoomsRoomTypeSchema = z.union([
+  core.RoomTypeSchema._zod.def.options[1],
+  core.RoomTypeSchema._zod.def.options[2],
+  core.RoomTypeSchema._zod.def.options[3],
+  core.RoomTypeSchema._zod.def.options[4],
+])
+
+const RoomsSearchAreaSchema = z.union([
+  z.literal("Active").describe("The rooms in use, except private rooms."),
+  z.literal("Archive").describe("The archived rooms, including archived form spaces."),
+  z.literal("Any").describe("All rooms in use and archived, including form spaces and AI agents."),
+  z.literal("RecentByLinks").describe("The rooms recently opened by links."),
+  z.literal("Templates").describe("The room templates."),
+])
+
+const GetRoomsFolderFiltersSchema = core.GetRoomsFolderFiltersSchema.extend({
+  type: z.array(unionToEnum(RoomsRoomTypeSchema, "The filter by room type.")).optional(),
+  searchArea: unionToEnum(RoomsSearchAreaSchema, "The section to list rooms from. Defaults to Active.").optional(),
+})
+
+const FormsSearchAreaSchema = z.union([
+  z.literal("Forms").describe("The form spaces."),
+  z.literal("FormTemplates").describe("The form space templates."),
+])
+
+const GetFormsFolderFiltersSchema = core.GetRoomsFolderFiltersSchema.omit({type: true}).extend({
+  searchArea: unionToEnum(FormsSearchAreaSchema, "The section to list from. Defaults to Forms.").optional(),
+})
+
 const ArchiveRoomInputSchema = z.object({
   roomId: z.number().describe("The ID of the room to archive."),
 })
@@ -151,7 +190,7 @@ const CreateFolderOutputJsonSchema = z.toJSONSchema(CreateFolderOutputSchema)
 
 const CreateRoomInputSchema = z.object({
   title: z.string().describe("The title of the room to create."),
-  roomType: unionToEnum(core.RoomTypeSchema, "The type of the room to create.").optional().default(6),
+  roomType: unionToEnum(RoomsRoomTypeSchema, "The type of the room to create.").optional().default(6),
   filters: core.CreateRoomFiltersSchema.describe("The filters to apply to the room creation."),
 })
 
@@ -296,7 +335,7 @@ const GetRoomSecurityInfoOutputSchema = core.SuccessApiResponseSchema.extend({
 const GetRoomSecurityInfoOutputJsonSchema = z.toJSONSchema(GetRoomSecurityInfoOutputSchema)
 
 const GetRoomsFolderInputSchema = z.object({
-  filters: core.GetRoomsFolderFiltersSchema.describe("The filters to apply to the rooms folder."),
+  filters: GetRoomsFolderFiltersSchema.describe("The filters to apply to the rooms folder."),
 })
 
 const GetRoomsFolderInputJsonSchema = z.toJSONSchema(GetRoomsFolderInputSchema, {io: "input"})
@@ -306,6 +345,125 @@ const GetRoomsFolderOutputSchema = core.SuccessApiResponseSchema.extend({
 })
 
 const GetRoomsFolderOutputJsonSchema = z.toJSONSchema(GetRoomsFolderOutputSchema)
+
+const CreateFormSpaceInputSchema = z.object({
+  title: z.string().describe("The title of the form space to create."),
+  saveFormAsXLSX: z.boolean().optional().describe("Whether to also collect the results of filled forms into an XLSX spreadsheet in the form space. Defaults to true."),
+  filters: core.CreateRoomFiltersSchema.describe("The filters to apply to the form space creation."),
+})
+
+const CreateFormSpaceInputJsonSchema = z.toJSONSchema(CreateFormSpaceInputSchema, {io: "input"})
+
+const CreateFormSpaceOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: core.FolderContentDtoSchema.describe("The contents of the created form space."),
+})
+
+const CreateFormSpaceOutputJsonSchema = z.toJSONSchema(CreateFormSpaceOutputSchema)
+
+const GetFormSpaceInfoInputSchema = z.object({
+  formSpaceId: z.number().describe("The ID of the form space to get info for."),
+  filters: core.GetRoomInfoFiltersSchema.describe("The filters to apply to the form space info."),
+})
+
+const GetFormSpaceInfoInputJsonSchema = z.toJSONSchema(GetFormSpaceInfoInputSchema, {io: "input"})
+
+const GetFormSpaceInfoOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: core.FolderDtoSchema.describe("The form space information."),
+})
+
+const GetFormSpaceInfoOutputJsonSchema = z.toJSONSchema(GetFormSpaceInfoOutputSchema)
+
+const GetFormSpaceSecurityInfoInputSchema = z.object({
+  formSpaceId: z.number().describe("The ID of the form space to get a list of users with their access level for."),
+  filters: core.GetRoomSecurityFiltersSchema.describe("The filters to apply to the form space security info."),
+})
+
+const GetFormSpaceSecurityInfoInputJsonSchema = z.toJSONSchema(GetFormSpaceSecurityInfoInputSchema, {io: "input"})
+
+const GetFormSpaceSecurityInfoOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: z.array(core.FileShareDtoSchema).describe("The form space security information."),
+})
+
+const GetFormSpaceSecurityInfoOutputJsonSchema = z.toJSONSchema(GetFormSpaceSecurityInfoOutputSchema)
+
+const GetFormsFolderInputSchema = z.object({
+  filters: GetFormsFolderFiltersSchema.describe("The filters to apply to the list of form spaces."),
+})
+
+const GetFormsFolderInputJsonSchema = z.toJSONSchema(GetFormsFolderInputSchema, {io: "input"})
+
+const GetFormsFolderOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: core.FolderContentDtoSchema.describe("The form spaces of the Forms app."),
+})
+
+const GetFormsFolderOutputJsonSchema = z.toJSONSchema(GetFormsFolderOutputSchema)
+
+const SetFormSpaceSecurityInputSchema = z.object({
+  formSpaceId: z.
+    number().
+    describe("The ID of the form space to invite or remove users from."),
+  invitations: z.
+    array(
+      z.
+        object({
+          id: z.
+            string().
+            optional().
+            describe("The ID of the user to invite or remove. Mutually exclusive with User Email."),
+          email: z.
+            string().
+            optional().
+            describe("The email of the user to invite or remove. Mutually exclusive with User ID."),
+          access: unionToEnum(SetFormSpaceSecurityAccessSchema, "The access level to grant to the user. Use None to remove the user.").
+            optional(),
+        }).
+        describe("The invitation or removal of a user. Must contain either User ID or User Email.").
+        refine(
+          (o) => o.id !== undefined || o.email !== undefined,
+          {
+            message: "Either User ID or User Email must be provided.",
+            path: ["id", "email"],
+          },
+        ),
+    ).
+    describe("The invitations or removals to perform."),
+  notify: z.
+    boolean().
+    optional().
+    describe("Whether to notify the user."),
+  message: z.
+    string().
+    optional().
+    describe("The message to use for the invitation."),
+  culture: z.
+    string().
+    optional().
+    describe("The language of the invitation email, as a portal culture name such as en-US. If omitted, each email is sent in the language of its recipient."),
+  filters: core.SetRoomSecurityFiltersSchema.describe("The filters to apply to the form space security info."),
+})
+
+const SetFormSpaceSecurityInputJsonSchema = z.toJSONSchema(SetFormSpaceSecurityInputSchema, {io: "input"})
+
+const SetFormSpaceSecurityOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: core.RoomSecurityDtoSchema.describe("The form space security information after the operation."),
+})
+
+const SetFormSpaceSecurityOutputJsonSchema = z.toJSONSchema(SetFormSpaceSecurityOutputSchema)
+
+const UpdateFormSpaceInputSchema = z.object({
+  formSpaceId: z.number().describe("The ID of the form space to update."),
+  title: z.string().optional().describe("The new title of the form space to set."),
+  saveFormAsXLSX: z.boolean().optional().describe("Whether to also collect the results of filled forms into an XLSX spreadsheet in the form space."),
+  filters: core.UpdateRoomFiltersSchema.describe("The filters to apply to the form space update."),
+})
+
+const UpdateFormSpaceInputJsonSchema = z.toJSONSchema(UpdateFormSpaceInputSchema, {io: "input"})
+
+const UpdateFormSpaceOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: core.FolderDtoSchema.describe("The updated form space information."),
+})
+
+const UpdateFormSpaceOutputJsonSchema = z.toJSONSchema(UpdateFormSpaceOutputSchema)
 
 const MoveBatchItemsInputSchema = z.object({
   folderIds: z.
@@ -459,7 +617,7 @@ const SetRoomSecurityInputSchema = z.object({
   culture: z.
     string().
     optional().
-    describe("The languages to use for the invitation."),
+    describe("The language of the invitation email, as a portal culture name such as en-US. If omitted, each email is sent in the language of its recipient."),
   filters: core.SetRoomSecurityFiltersSchema.describe("The filters to apply to the room security info."),
 })
 
@@ -658,6 +816,25 @@ const SetAiProjectModelOutputSchema = core.SuccessApiResponseSchema.extend({
 
 const SetAiProjectModelOutputJsonSchema = z.toJSONSchema(SetAiProjectModelOutputSchema)
 
+const PrepareLocalUploadInputSchema = z.object({})
+
+const PrepareLocalUploadInputJsonSchema = z.toJSONSchema(PrepareLocalUploadInputSchema, {io: "input"})
+
+const PrepareLocalUploadOutputSchema = z.object({
+  fileId: z.string().describe("The ID to pass to upload_local_file."),
+  path: z.string().describe("The absolute path to save the file to, exactly as it is, without adding an extension."),
+})
+
+const PrepareLocalUploadOutputJsonSchema = z.toJSONSchema(PrepareLocalUploadOutputSchema)
+
+const UploadLocalFileInputSchema = z.object({
+  parentId: z.number().describe("The ID of the room or folder to upload the file to."),
+  fileId: z.string().describe("The file ID returned by prepare_local_upload. The file must be saved to the path returned with it first."),
+  filename: z.string().min(1).describe("The file name with an extension to give the uploaded file."),
+})
+
+const UploadLocalFileInputJsonSchema = z.toJSONSchema(UploadLocalFileInputSchema, {io: "input"})
+
 // todo: remove export
 export const metaTools = [
   {
@@ -815,6 +992,31 @@ export const regularToolsets = [
         },
       },
       {
+        name: "prepare_local_upload",
+        title: "Prepare Local Upload",
+        description: "Reserve a local file path for one upload_local_file call. Save the file to the returned path exactly as it is, without adding an extension, then pass the returned fileId and the file name to upload_local_file. Call it before every upload: each path is used once. All paths are in the same directory.",
+        inputSchema: PrepareLocalUploadInputJsonSchema,
+        outputSchema: PrepareLocalUploadOutputJsonSchema,
+        annotations: {
+          title: "Prepare Local Upload",
+          readOnlyHint: false,
+          destructiveHint: false,
+          openWorldHint: false,
+        },
+      },
+      {
+        name: "upload_local_file",
+        title: "Upload Local File",
+        description: "Upload a file of any format, including binary, saved to the path that prepare_local_upload returned, under the given file name. The local file is removed once it is uploaded.",
+        inputSchema: UploadLocalFileInputJsonSchema,
+        annotations: {
+          title: "Upload Local File",
+          readOnlyHint: false,
+          destructiveHint: false,
+          openWorldHint: false,
+        },
+      },
+      {
         name: "get_office_api_reference",
         title: "Get Office API Reference",
         description: "Look up the Office JavaScript API that run_builder_script scripts are written against. Use it before every run_builder_script call to check the methods the script uses, since the API changes between versions and remembered signatures may be outdated. Without class and query, returns an overview of the editor API with the list of its classes and enumerations; with query, finds classes, methods and enumerations; with class, returns the methods of a class or the values of an enumeration; with class and method, returns the syntax, parameters and an example of a method. The reference is read from api.onlyoffice.com.",
@@ -926,7 +1128,7 @@ export const regularToolsets = [
   },
   {
     name: "rooms",
-    description: "Operations for working with rooms.",
+    description: "Operations for working with rooms of the Rooms app.",
     tools: [
       {
         name: "create_room",
@@ -1037,6 +1239,90 @@ export const regularToolsets = [
         inputSchema: GetRoomAccessLevelsInputJsonSchema,
         annotations: {
           title: "Get Room Access Levels",
+          readOnlyHint: true,
+          destructiveHint: false,
+          openWorldHint: false,
+        },
+      },
+    ],
+  },
+  {
+    name: "forms",
+    description: "Operations for working with form spaces of the Forms app (formerly Form Filling rooms), where people fill out PDF forms and their responses are collected.",
+    tools: [
+      {
+        name: "create_form_space",
+        title: "Create Form Space",
+        description: "Create a form space in the Forms app.",
+        inputSchema: CreateFormSpaceInputJsonSchema,
+        outputSchema: CreateFormSpaceOutputJsonSchema,
+        annotations: {
+          title: "Create Form Space",
+          readOnlyHint: false,
+          destructiveHint: true,
+          openWorldHint: true,
+        },
+      },
+      {
+        name: "get_form_space_info",
+        title: "Get Form Space Info",
+        description: "Get form space information.",
+        inputSchema: GetFormSpaceInfoInputJsonSchema,
+        outputSchema: GetFormSpaceInfoOutputJsonSchema,
+        annotations: {
+          title: "Get Form Space Info",
+          readOnlyHint: true,
+          destructiveHint: false,
+          openWorldHint: false,
+        },
+      },
+      {
+        name: "update_form_space",
+        title: "Update Form Space",
+        description: "Rename a form space or change whether it collects the results of filled forms into an XLSX spreadsheet. Use set_form_space_security to change access rights.",
+        inputSchema: UpdateFormSpaceInputJsonSchema,
+        outputSchema: UpdateFormSpaceOutputJsonSchema,
+        annotations: {
+          title: "Update Form Space",
+          readOnlyHint: false,
+          destructiveHint: true,
+          openWorldHint: false,
+        },
+      },
+      {
+        name: "set_form_space_security",
+        title: "Set Form Space Access",
+        description: "Invite or remove users from a form space.",
+        inputSchema: SetFormSpaceSecurityInputJsonSchema,
+        outputSchema: SetFormSpaceSecurityOutputJsonSchema,
+        annotations: {
+          title: "Set Form Space Access",
+          readOnlyHint: false,
+          destructiveHint: true,
+          openWorldHint: true,
+        },
+      },
+      {
+        name: "get_form_space_security_info",
+        title: "Get Form Space Access Info",
+        description: "Get a list of users with their access levels to a form space.",
+        inputSchema: GetFormSpaceSecurityInfoInputJsonSchema,
+        outputSchema: GetFormSpaceSecurityInfoOutputJsonSchema,
+        annotations: {
+          title: "Get Form Space Access Info",
+          readOnlyHint: true,
+          destructiveHint: false,
+          openWorldHint: false,
+        },
+      },
+      {
+        name: "get_forms_folder",
+        title: "Get Forms Folder",
+        description: "Get the form spaces or the form space templates of the Forms app.",
+        inputSchema: GetFormsFolderInputJsonSchema,
+        outputSchema: GetFormsFolderOutputJsonSchema,
+        annotations: {
+          title: "Get Forms Folder",
           readOnlyHint: true,
           destructiveHint: false,
           openWorldHint: false,
@@ -1243,6 +1529,7 @@ export type ServerConfig = {
   uploader: apiExtra.Uploader
   fileOperationCaller: apiExtra.FileOperationCaller
   officeApiReference: officeApi.Reference
+  localDirectory: utilLocal.LocalDirectoryConfig
 }
 
 export type ServerElicitation = {
@@ -1271,6 +1558,7 @@ export class Server {
     copy_batch_items: this.handleCopyBatchItems.bind(this),
     create_ai_room: this.handleCreateAiRoom.bind(this),
     create_folder: this.handleCreateFolder.bind(this),
+    create_form_space: this.handleCreateFormSpace.bind(this),
     create_room: this.handleCreateRoom.bind(this),
     delete_ai_room: this.handleDeleteAiRoom.bind(this),
     delete_file: this.handleDeleteFile.bind(this),
@@ -1286,6 +1574,9 @@ export class Server {
     get_file_info: this.handleGetFileInfo.bind(this),
     get_folder_content: this.handleGetFolderContent.bind(this),
     get_folder_info: this.handleGetFolderInfo.bind(this),
+    get_form_space_info: this.handleGetFormSpaceInfo.bind(this),
+    get_form_space_security_info: this.handleGetFormSpaceSecurityInfo.bind(this),
+    get_forms_folder: this.handleGetFormsFolder.bind(this),
     get_my_folder: this.handleGetMyFolder.bind(this),
     get_office_api_reference: this.handleGetOfficeApiReference.bind(this),
     get_room_access_levels: this.handleGetRoomAccessLevels.bind(this),
@@ -1295,15 +1586,19 @@ export class Server {
     get_rooms_folder: this.handleGetRoomsFolder.bind(this),
     link_ai_project_sources: this.handleLinkAiProjectSources.bind(this),
     move_batch_items: this.handleMoveBatchItems.bind(this),
+    prepare_local_upload: this.handlePrepareLocalUpload.bind(this),
     rename_folder: this.handleRenameFolder.bind(this),
     retry_vectorization: this.handleRetryVectorization.bind(this),
     run_builder_script: this.handleRunBuilderScript.bind(this),
     set_ai_project_model: this.handleSetAiProjectModel.bind(this),
+    set_form_space_security: this.handleSetFormSpaceSecurity.bind(this),
     set_room_security: this.handleSetRoomSecurity.bind(this),
     unlink_ai_project_sources: this.handleUnlinkAiProjectSources.bind(this),
     update_file: this.handleUpdateFile.bind(this),
+    update_form_space: this.handleUpdateFormSpace.bind(this),
     update_room: this.handleUpdateRoom.bind(this),
     upload_file: this.handleUploadFile.bind(this),
+    upload_local_file: this.handleUploadLocalFile.bind(this),
   }
 
   private dynamic: boolean
@@ -1316,6 +1611,7 @@ export class Server {
   private uploader: apiExtra.Uploader
   private fileOperationCaller: apiExtra.FileOperationCaller
   private officeApiReference: officeApi.Reference
+  private localDirectory: utilLocal.LocalDirectory
 
   constructor(config: ServerConfig) {
     this.dynamic = config.dynamic
@@ -1328,6 +1624,10 @@ export class Server {
       }
 
       for (const a of x.tools) {
+        if (!config.localDirectory.path && localTools.includes(a.name)) {
+          continue
+        }
+
         for (const b of config.tools) {
           if (a.name === b) {
             y.tools.push(a)
@@ -1363,6 +1663,7 @@ export class Server {
     this.uploader = config.uploader
     this.fileOperationCaller = config.fileOperationCaller
     this.officeApiReference = config.officeApiReference
+    this.localDirectory = new utilLocal.LocalDirectory(config.localDirectory)
   }
 
   router(): mcp.Router {
@@ -1641,6 +1942,28 @@ export class Server {
     const [, res] = cr.v
 
     return await fromResponse(res, CreateFolderOutputJsonSchema)
+  }
+
+  private async handleCreateFormSpace(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = CreateFormSpaceInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const co: core.CreateRoomOptions = {
+      title: pr.data.title,
+      roomType: 1,
+      saveFormAsXLSX: pr.data.saveFormAsXLSX,
+    }
+
+    const cr = await this.client.files.createRoom(co, pr.data.filters)
+    if (cr.err) {
+      return fromError(new Error("Creating form space.", {cause: cr.err}))
+    }
+
+    const [, res] = cr.v
+
+    return await fromResponse(res, CreateFormSpaceOutputJsonSchema)
   }
 
   private async handleCreateRoom(req: types.CallToolRequest): Promise<types.CallToolResult> {
@@ -2084,6 +2407,54 @@ export class Server {
     return fromString(t)
   }
 
+  private async handleGetFormSpaceInfo(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = GetFormSpaceInfoInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const gr = await this.client.files.getRoomInfo(pr.data.formSpaceId, pr.data.filters)
+    if (gr.err) {
+      return fromError(new Error("Getting form space info.", {cause: gr.err}))
+    }
+
+    const [, res] = gr.v
+
+    return await fromResponse(res, GetFormSpaceInfoOutputJsonSchema)
+  }
+
+  private async handleGetFormSpaceSecurityInfo(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = GetFormSpaceSecurityInfoInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const gr = await this.client.files.getRoomSecurityInfo(pr.data.formSpaceId, pr.data.filters)
+    if (gr.err) {
+      return fromError(new Error("Getting form space security info.", {cause: gr.err}))
+    }
+
+    const [, res] = gr.v
+
+    return await fromResponse(res, GetFormSpaceSecurityInfoOutputJsonSchema)
+  }
+
+  private async handleGetFormsFolder(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = GetFormsFolderInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const gr = await this.client.files.getRoomsFolder({...pr.data.filters, searchArea: pr.data.filters.searchArea ?? "Forms"})
+    if (gr.err) {
+      return fromError(new Error("Getting forms folder.", {cause: gr.err}))
+    }
+
+    const [, res] = gr.v
+
+    return await fromResponse(res, GetFormsFolderOutputJsonSchema)
+  }
+
   private async handleGetRoomAccessLevels(req: types.CallToolRequest): Promise<types.CallToolResult> {
     const pr = GetRoomAccessLevelsInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
@@ -2105,7 +2476,7 @@ export class Server {
 
     switch (gd.roomType) {
     case 1:
-      sh = FormFillingRoomInvitationAccessSchema
+      sh = FormSpaceInvitationAccessSchema
       break
     case 2:
       sh = CollaborationRoomInvitationAccessSchema
@@ -2169,7 +2540,7 @@ export class Server {
   }
 
   private handleGetRoomTypes(): types.CallToolResult {
-    return fromObject(z.toJSONSchema(core.RoomTypeSchema))
+    return fromObject(z.toJSONSchema(RoomsRoomTypeSchema))
   }
 
   private async handleGetRoomsFolder(req: types.CallToolRequest): Promise<types.CallToolResult> {
@@ -2284,6 +2655,29 @@ export class Server {
     return fromObject({files}, RunBuilderScriptOutputJsonSchema)
   }
 
+  private async handleSetFormSpaceSecurity(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = SetFormSpaceSecurityInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const so: core.SetRoomSecurityOptions = {
+      invitations: pr.data.invitations,
+      notify: pr.data.notify,
+      message: pr.data.message,
+      culture: pr.data.culture,
+    }
+
+    const sr = await this.client.files.setRoomSecurity(pr.data.formSpaceId, so, pr.data.filters)
+    if (sr.err) {
+      return fromError(new Error("Setting form space security.", {cause: sr.err}))
+    }
+
+    const [, res] = sr.v
+
+    return await fromResponse(res, SetFormSpaceSecurityOutputJsonSchema)
+  }
+
   private async handleSetRoomSecurity(req: types.CallToolRequest): Promise<types.CallToolResult> {
     const pr = SetRoomSecurityInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
@@ -2294,6 +2688,7 @@ export class Server {
       invitations: pr.data.invitations,
       notify: pr.data.notify,
       message: pr.data.message,
+      culture: pr.data.culture,
     }
 
     const sr = await this.client.files.setRoomSecurity(pr.data.roomId, so, pr.data.filters)
@@ -2324,6 +2719,27 @@ export class Server {
     const [, res] = ur.v
 
     return await fromResponse(res, UpdateFileOutputJsonSchema)
+  }
+
+  private async handleUpdateFormSpace(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = UpdateFormSpaceInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const uo: core.UpdateRoomOptions = {
+      title: pr.data.title,
+      saveFormAsXLSX: pr.data.saveFormAsXLSX,
+    }
+
+    const ur = await this.client.files.updateRoom(pr.data.formSpaceId, uo, pr.data.filters)
+    if (ur.err) {
+      return fromError(new Error("Updating form space.", {cause: ur.err}))
+    }
+
+    const [, res] = ur.v
+
+    return await fromResponse(res, UpdateFormSpaceOutputJsonSchema)
   }
 
   private async handleUpdateRoom(req: types.CallToolRequest): Promise<types.CallToolResult> {
@@ -2680,7 +3096,81 @@ export class Server {
 
     return fromString("Rooms unlinked.")
   }
+
+  private async handlePrepareLocalUpload(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = PrepareLocalUploadInputSchema.safeParse(req.params.arguments ?? {})
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const cr = await this.localDirectory.create()
+    if (cr.err) {
+      return fromError(new Error("Preparing local upload.", {cause: cr.err}))
+    }
+
+    return fromObject(cr.v, PrepareLocalUploadOutputJsonSchema)
+  }
+
+  private async handleUploadLocalFile(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = UploadLocalFileInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const fp = path.parse(pr.data.filename)
+
+    if (!fp.ext) {
+      return fromError(new Error("File extension is missing in the filename."))
+    }
+
+    const fr = await this.localDirectory.read(pr.data.fileId)
+    if (fr.err) {
+      return fromError(new Error("Reading local file.", {cause: fr.err}))
+    }
+
+    const so: core.CreateUploadSessionOptions = {
+      fileName: pr.data.filename,
+      fileSize: fr.v.data.length,
+      createOn: new Date().toISOString(),
+      createNewIfExist: true,
+    }
+
+    const sr = await this.client.files.createUploadSession(pr.data.parentId, so)
+    if (sr.err) {
+      return fromError(new Error("Creating upload session.", {cause: sr.err}))
+    }
+
+    const [sd] = sr.v
+
+    if (sd.id === undefined) {
+      return fromError(new Error("Upload session ID is not defined."))
+    }
+
+    const ur = await this.uploader.upload(sd.id, fr.v.data)
+    if (ur.err) {
+      return fromError(new Error("Uploading file.", {cause: ur.err}))
+    }
+
+    const [, res] = ur.v
+
+    const c = await fromResponse(res)
+
+    if (!c.isError) {
+      const rr = await this.localDirectory.remove(fr.v)
+      if (rr.err) {
+        const t: types.TextContent = {
+          type: "text",
+          text: `The file was uploaded, but removing the local file failed: ${errors.format(rr.err)}`,
+        }
+        c.content.push(t)
+      }
+    }
+
+    return c
+  }
 }
+
+const localTools: string[] = ["prepare_local_upload", "upload_local_file"]
 
 export class ErroredServer {
   private err: Error

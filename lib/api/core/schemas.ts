@@ -328,6 +328,7 @@ export const AnyRoomTypeSchema = z.union([
  */
 export const UpdateRoomRequestSchema = z.object({
   title: z.string().optional(),
+  saveFormAsXLSX: z.boolean().optional(),
 })
 
 /**
@@ -969,6 +970,8 @@ export const SearchAreaSchema = z.union([
   z.literal("Any"),
   z.literal("RecentByLinks"),
   z.literal("Templates"),
+  z.literal("Forms"),
+  z.literal("FormTemplates"),
 ])
 
 /**
@@ -1115,7 +1118,7 @@ export const GetRoomsFolderFiltersSortBySchema = z.union([
 export const GetRoomsFolderFiltersSchema = z.object({
   type: z.array(zod.unionToEnum(RoomTypeSchema, "The filter by room type.")).optional(),
   subjectId: z.string().optional().describe("The filter by user ID."),
-  searchArea: zod.unionToEnum(SearchAreaSchema, "The room search area (Active, Archive, Any, RecentByLinks, Templates).").optional(),
+  searchArea: zod.unionToEnum(SearchAreaSchema, "The room search area.").optional(),
   withoutTags: z.boolean().optional().describe("Specifies whether to search by tags or not."),
   tags: z.string().optional().describe("The tags in the serialized format."),
   excludeSubject: z.boolean().optional().describe("Specifies whether to exclude search by user or group ID."),

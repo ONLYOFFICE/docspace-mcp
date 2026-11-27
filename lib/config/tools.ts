@@ -39,9 +39,8 @@ export type ResolveToolsResult = {
 export function resolveTools(o: ResolveToolsOptions): ResolveToolsResult {
   let t = o.toolsets
 
-  const i = t.indexOf("all")
-  if (i !== -1) {
-    t = availableToolsets
+  if (t.includes("all")) {
+    t = availableToolsets.filter((n) => n !== "all")
   }
 
   const x: string[] = []
@@ -90,7 +89,8 @@ export function resolveTools(o: ResolveToolsOptions): ResolveToolsResult {
     }
   }
 
-  for (const sn of x) {
+  // Iterate over a copy, since splicing x would skip the next toolset.
+  for (const sn of [...x]) {
     for (const s of mcp.regularToolsets) {
       if (s.name === sn) {
         let h = false

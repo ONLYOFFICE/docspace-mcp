@@ -57,9 +57,43 @@ Changelog] format and adhering to [Semantic Versioning].
 - Add the "Set up an AI project" tutorial, the AI rooms terms to the glossary,
   a troubleshooting entry for refused AI room tools, and mention AI rooms in
   the README and the plugin description ([e37a4e6]).
+- Add the `prepare_local_upload` and `upload_local_file` tools to the `files`
+  toolset. They upload a file of any format, including binary, from the
+  computer the server runs on through a chunked upload session, so files no
+  longer have to pass through the model as text. The tools are available only
+  on the stdio transport. `prepare_local_upload` returns a new file ID and
+  the path to save the file to in `onlyoffice-apps-mcp/uploads` in the
+  temporary directory of the system, with the ID as the file name, so
+  conversations that run at the same time never upload each other's files,
+  and the AI client is given access to one directory only once.
+  `upload_local_file` takes the folder ID, the file ID and the name to give
+  the file, like `upload_file` takes the folder ID and the file name, and
+  removes the local file once it is uploaded. Files of abandoned uploads are
+  removed after a day. Symbolic links that lead outside the directory, hard
+  links and files larger than 100 MiB are refused, even when the file is
+  replaced with a link after the check. In the Docker image the tools are available only
+  when a host directory is mounted as the uploads directory and its host path
+  is passed in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
+  `prepare_local_upload` returns the file paths ([6b23e2e]).
+- Add the `forms` toolset for form spaces of the Forms app, called Form Filling
+  rooms before ONLYOFFICE Apps 4.0. Since 4.0 the portal lists them only in the
+  Forms app, so `get_rooms_folder` did not find them by default, even a form
+  space the assistant had just created. The toolset has the `get_forms_folder`,
+  `create_form_space`, `get_form_space_info`, `update_form_space`,
+  `set_form_space_security` and `get_form_space_security_info` tools.
+  `get_forms_folder` also lists form space templates.
+  `create_form_space` and `update_form_space` set whether the form space
+  collects the results of filled forms into an XLSX spreadsheet.
+  `set_form_space_security` accepts only the access levels of a form space.
+  The toolset has no tool to archive a form space, since the Forms app has no
+  archive, and no tool to delete one yet ([3616a06]).
 
 ### Changed
 
+- **Breaking** Remove the Form Filling room type (`1`) from the `create_room`
+  and `get_room_types` tools and from the `type` filter of `get_rooms_folder`.
+  Use the `forms` toolset for form spaces instead. If `DOCSPACE_TOOLSETS` lists
+  toolsets explicitly, add `forms` to it ([3616a06]).
 - List the access levels of instructions rooms, knowledge rooms and AI projects
   in `get_room_access_levels`, and mention in the `archive_room` description
   that AI rooms cannot be archived ([7d7f7b6]).
@@ -77,7 +111,6 @@ Changelog] format and adhering to [Semantic Versioning].
 - Return `profileId: null` in `get_ai_project_model` when the project uses the
   default model of the portal. The portal omits the field instead, so the
   tool returned an empty object ([bafe81f]).
-
 - Refer to the "My documents" section as "Files" in the `get_my_folder` tool
   descriptions, mentioning the former name, and in the documentation. The tool
   name remains unchanged ([932fe9e]).
@@ -87,6 +120,16 @@ Changelog] format and adhering to [Semantic Versioning].
 - Add the `offset` and `limit` parameters to the `download_file_as_text` tool
   and truncate large text, so the response does not exceed client size limits
   ([69cd570]).
+- Send upload chunks as `application/octet-stream` instead of `text/plain`,
+  since they may now carry binary content ([6b23e2e]).
+- Add the "ONLYOFFICE Apps" title to the MCP Registry entry, so the registry
+  shows the server under the product name rather than its
+  `io.github.ONLYOFFICE/docspace` identifier, which remains unchanged. The
+  entry and the MCP bundle now share the plugin description, and the entry
+  links to the ONLYOFFICE website ([3dbe135]).
+- Refer to the "My documents" section as "Files" in the long description of
+  the plugin for Codex and the ChatGPT desktop app, and mention form spaces
+  there ([e793918]).
 
 ### Fixed
 
@@ -109,10 +152,6 @@ Changelog] format and adhering to [Semantic Versioning].
   responses of the existing tools. `get_room_info`, `update_room` and the other
   tools that return a room failed to parse the response for an AI room
   ([b7d8883]).
-- Send the room templates search area as `Templates`, the name the portal
-  expects, in the `searchArea` filter of `get_rooms_folder` and
-  `get_folder_content`. The portal rejected the former value `Template`
-  ([bddbb63]).
 - Return text, CSV, Markdown, JSON, XML and YAML files as they are in
   `download_file_as_text`, downloading them through `filehandler.ashx` instead
   of converting them to plain text. The conversion dropped the markup, such as
@@ -134,6 +173,30 @@ Changelog] format and adhering to [Semantic Versioning].
   refuses in a successful response, such as an upload of a skill without the
   frontmatter. The error takes the status from the response envelope when it
   has one, and says that the portal refused the request otherwise ([62635ad]).
+- Accept the `toolsets`, `enabled_tools` and `disabled_tools` query parameters.
+  They were checked against an empty list of allowed values, so any value was
+  rejected and the session was not created. They now accept the same values as
+  the `X-Mcp-Toolsets`, `X-Mcp-Enabled-Tools` and `X-Mcp-Disabled-Tools`
+  headers ([f54d135]).
+- Limit the tools of a session to the toolsets in the `toolsets` query
+  parameter or the `X-Mcp-Toolsets` header. When the request did not set
+  enabled tools, every tool of the global configuration was added back. Also,
+  a requested toolset no longer brings back tools disabled in
+  `DOCSPACE_DISABLED_TOOLS`, which HTTP sessions did not respect even without
+  request settings. Both regressed in version 3.1.0 ([cabffba]).
+- Accept `all` in the `toolsets` query parameter and the `X-Mcp-Toolsets`
+  header whatever toolsets the global configuration enables. It now includes
+  every toolset available globally. Before, it was rejected and the session
+  was not created unless `DOCSPACE_TOOLSETS` was `all` ([fcbdf2f]).
+- Pass the `culture` option of the `set_room_security` tool to ONLYOFFICE Apps,
+  so the invitation email uses the requested language rather than the language
+  of each recipient. The tool accepted the option but never sent it. Its
+  description now gives the expected format, such as `en-US` ([7e5e282]).
+- Send `Templates` instead of `Template` in the `searchArea` filter of the
+  `get_rooms_folder` tool. ONLYOFFICE Apps rejected `Template`, so room
+  templates could not be listed. The filter now describes each search area.
+  The `searchArea` filter of `get_folder_content` accepts the same values, and
+  also `Forms` and `FormTemplates` ([84df380]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -528,6 +591,14 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/
+[3616a06]: https://github.com/onlyoffice/docspace-mcp/commit/3616a0698b4720ac16b75a4f170534f20ff5ea55/
+[84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/
+[fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/
+[7e5e282]: https://github.com/onlyoffice/docspace-mcp/commit/7e5e2827986e6f7b224ba8c53715492fd9d59748/
+[cabffba]: https://github.com/onlyoffice/docspace-mcp/commit/cabffba6ac858db68f87e00828edc018acee5c47/
+[f54d135]: https://github.com/onlyoffice/docspace-mcp/commit/f54d1355b6cfa1e42705a7ee344631750e03d150/
+[3dbe135]: https://github.com/onlyoffice/docspace-mcp/commit/3dbe1355b347ec374c8a23a3ddc06ca584998e23/
 [96e1381]: https://github.com/onlyoffice/docspace-mcp/commit/96e138104bc162077eb2b25b405c8c515301ee34/
 [c9379bc]: https://github.com/onlyoffice/docspace-mcp/commit/c9379bc97ab9e335507f03c1940c74e6d8b58d98/
 [bafe81f]: https://github.com/onlyoffice/docspace-mcp/commit/bafe81fce765ccdca34a8a7f3a23729c4af2b98c/
@@ -542,10 +613,10 @@ There are no noticeable changes in version [3.0.1].
 [e37a4e6]: https://github.com/onlyoffice/docspace-mcp/commit/e37a4e65589e8f0eaeb304c34f63b3e1384a6636/
 [7d7f7b6]: https://github.com/onlyoffice/docspace-mcp/commit/7d7f7b63017d992a7d8b4614c1b89599b21bf5ee/
 [41bf399]: https://github.com/onlyoffice/docspace-mcp/commit/41bf39914f50e39aad1c0d7020e8b03780f2c6ae/
-[bddbb63]: https://github.com/onlyoffice/docspace-mcp/commit/bddbb63aad8ce08e32a58b2baeae91773fb940b1/
 [b7d8883]: https://github.com/onlyoffice/docspace-mcp/commit/b7d88836eeb451a7811ae28979e5b596c57dbd31/
 [5daa233]: https://github.com/onlyoffice/docspace-mcp/commit/5daa233e91eed96575829148e3e1de141381dad2/
 [e4b1fd9]: https://github.com/onlyoffice/docspace-mcp/commit/e4b1fd9e4c287bff61a0e03bac75392c1b2cfe07/
+[6b23e2e]: https://github.com/onlyoffice/docspace-mcp/commit/6b23e2e7d3c3ca0b4c21d43ad88e67c47f17c3d9/
 [8f42745]: https://github.com/onlyoffice/docspace-mcp/commit/8f42745b20805e9913727e5e492098367012d19f/
 [cca18f4]: https://github.com/onlyoffice/docspace-mcp/commit/cca18f404ca34909a9af6a2a393607f2e5ee24e6/
 [41ea974]: https://github.com/onlyoffice/docspace-mcp/commit/41ea974dac25f184ac8cd3e7cd79da126f384dac/

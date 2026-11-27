@@ -15,8 +15,9 @@ ONLYOFFICE Apps functionality into manageable categories.
 | 1   | `ai_rooms`   | Operations for working with AI rooms: instructions rooms with skills, knowledge rooms with files for retrieval, and AI projects that link them, set the chat model and are shared with a team. Requires ONLYOFFICE Apps 4.1 or later with AI enabled on the portal. |
 | 2   | `files`      | Operations for working with files.                                                                                                                                                                                                                                  |
 | 3   | `folders`    | Operations for working with folders, including the 'Files' section (formerly 'My Documents').                                                                                                                                                                       |
-| 4   | `people`     | Operations for working with users.                                                                                                                                                                                                                                  |
-| 5   | `rooms`      | Operations for working with rooms.                                                                                                                                                                                                                                  |
+| 4   | `forms`      | Operations for working with form spaces of the Forms app (formerly Form Filling rooms), where people fill out PDF forms and their responses are collected.                                                                                                          |
+| 5   | `people`     | Operations for working with users.                                                                                                                                                                                                                                  |
+| 6   | `rooms`      | Operations for working with rooms of the Rooms app.                                                                                                                                                                                                                 |
 
 <!--generate toolsets-end-->
 
@@ -54,42 +55,55 @@ ONLYOFFICE Apps operation.
 | 16  | `get_file_info`            | Get file information.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | 17  | `get_office_api_reference` | Look up the Office JavaScript API that run_builder_script scripts are written against. Use it before every run_builder_script call to check the methods the script uses, since the API changes between versions and remembered signatures may be outdated. Without class and query, returns an overview of the editor API with the list of its classes and enumerations; with query, finds classes, methods and enumerations; with class, returns the methods of a class or the values of an enumeration; with class and method, returns the syntax, parameters and an example of a method. The reference is read from api.onlyoffice.com. |
 | 18  | `move_batch_items`         | Move to a folder.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| 19  | `run_builder_script`       | Run an ONLYOFFICE Document Builder script to create or edit documents, spreadsheets, presentations or PDFs, and wait for it to finish. The Office JavaScript API changes between versions (since 9.4.0, for example, Api.CreateTable takes rows before columns), so do not write the script from memory: look up every class and method it uses with the get_office_api_reference tool first. Returns the saved files in the files field; a file may get a different title than the name passed to builder.SaveFile when the folder already has a file with that name.                                                                     |
-| 20  | `update_file`              | Rename a file by setting a new title. The file content is not changed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| 21  | `upload_file`              | Upload a file. To change the content of a file, such as a skill, upload it with the same name and overwrite set to true.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 19  | `prepare_local_upload`     | Reserve a local file path for one upload_local_file call. Save the file to the returned path exactly as it is, without adding an extension, then pass the returned fileId and the file name to upload_local_file. Call it before every upload: each path is used once. All paths are in the same directory.                                                                                                                                                                                                                                                                                                                                |
+| 20  | `run_builder_script`       | Run an ONLYOFFICE Document Builder script to create or edit documents, spreadsheets, presentations or PDFs, and wait for it to finish. The Office JavaScript API changes between versions (since 9.4.0, for example, Api.CreateTable takes rows before columns), so do not write the script from memory: look up every class and method it uses with the get_office_api_reference tool first. Returns the saved files in the files field; a file may get a different title than the name passed to builder.SaveFile when the folder already has a file with that name.                                                                     |
+| 21  | `update_file`              | Rename a file by setting a new title. The file content is not changed.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| 22  | `upload_file`              | Upload a file. To change the content of a file, such as a skill, upload it with the same name and overwrite set to true.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| 23  | `upload_local_file`        | Upload a file of any format, including binary, saved to the path that prepare_local_upload returned, under the given file name. The local file is removed once it is uploaded.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 
-> **Note:** Supported file formats for uploading: `txt`, `md`.
+> **Note:** The `upload_file` tool supports only text formats, such as `txt` and `md`. The `upload_local_file` tool uploads files of any format, including binary, through a local exchange directory and is available only on the stdio transport.
 
 ### Folders toolset
 
 | #   | Tool Name            | Tool Description                                  |
 | --- | -------------------- | ------------------------------------------------- |
-| 22  | `create_folder`      | Create a folder.                                  |
-| 23  | `delete_folder`      | Delete a folder.                                  |
-| 24  | `get_folder_content` | Get content of a folder.                          |
-| 25  | `get_folder_info`    | Get folder information.                           |
-| 26  | `get_my_folder`      | Get the 'Files' folder (formerly 'My Documents'). |
-| 27  | `rename_folder`      | Rename a folder.                                  |
+| 24  | `create_folder`      | Create a folder.                                  |
+| 25  | `delete_folder`      | Delete a folder.                                  |
+| 26  | `get_folder_content` | Get content of a folder.                          |
+| 27  | `get_folder_info`    | Get folder information.                           |
+| 28  | `get_my_folder`      | Get the 'Files' folder (formerly 'My Documents'). |
+| 29  | `rename_folder`      | Rename a folder.                                  |
+
+### Forms toolset
+
+| #   | Tool Name                      | Tool Description                                                                                                                                             |
+| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| 30  | `create_form_space`            | Create a form space in the Forms app.                                                                                                                        |
+| 31  | `get_form_space_info`          | Get form space information.                                                                                                                                  |
+| 32  | `get_form_space_security_info` | Get a list of users with their access levels to a form space.                                                                                                |
+| 33  | `get_forms_folder`             | Get the form spaces or the form space templates of the Forms app.                                                                                            |
+| 34  | `set_form_space_security`      | Invite or remove users from a form space.                                                                                                                    |
+| 35  | `update_form_space`            | Rename a form space or change whether it collects the results of filled forms into an XLSX spreadsheet. Use set_form_space_security to change access rights. |
 
 ### People toolset
 
 | #   | Tool Name        | Tool Description |
 | --- | ---------------- | ---------------- |
-| 28  | `get_all_people` | Get all people.  |
+| 36  | `get_all_people` | Get all people.  |
 
 ### Rooms toolset
 
 | #   | Tool Name                | Tool Description                                                                                                                                         |
 | --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 29  | `archive_room`           | Archive a room. AI rooms cannot be archived; delete them with delete_ai_room.                                                                            |
-| 30  | `create_room`            | Create a room.                                                                                                                                           |
-| 31  | `get_room_access_levels` | Get a list of available room invitation access levels.                                                                                                   |
-| 32  | `get_room_info`          | Get room information.                                                                                                                                    |
-| 33  | `get_room_security_info` | Get a list of users with their access levels to a room.                                                                                                  |
-| 34  | `get_room_types`         | Get a list of available room types.                                                                                                                      |
-| 35  | `get_rooms_folder`       | Get the 'Rooms' folder.                                                                                                                                  |
-| 36  | `set_room_security`      | Invite or remove users from a room.                                                                                                                      |
-| 37  | `update_room`            | Rename a room by setting a new title. Only the title can be changed; use set_room_security to change access rights and archive_room to archive the room. |
+| 37  | `archive_room`           | Archive a room. AI rooms cannot be archived; delete them with delete_ai_room.                                                                            |
+| 38  | `create_room`            | Create a room.                                                                                                                                           |
+| 39  | `get_room_access_levels` | Get a list of available room invitation access levels.                                                                                                   |
+| 40  | `get_room_info`          | Get room information.                                                                                                                                    |
+| 41  | `get_room_security_info` | Get a list of users with their access levels to a room.                                                                                                  |
+| 42  | `get_room_types`         | Get a list of available room types.                                                                                                                      |
+| 43  | `get_rooms_folder`       | Get the 'Rooms' folder.                                                                                                                                  |
+| 44  | `set_room_security`      | Invite or remove users from a room.                                                                                                                      |
+| 45  | `update_room`            | Rename a room by setting a new title. Only the title can be changed; use set_room_security to change access rights and archive_room to archive the room. |
 
 <!--generate tools-end-->
 

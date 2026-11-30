@@ -121,6 +121,10 @@ Changelog] format and adhering to [Semantic Versioning].
   templates could not be listed. The filter now describes each search area.
   The `searchArea` filter of `get_folder_content` accepts the same values, and
   also `Forms` and `FormTemplates` ([84df380]).
+- Accept a repeated `initialize` request on the same connection instead of
+  rejecting it with "Client capabilities are locked", which broke clients that
+  retry the handshake, such as the ONLYOFFICE AI plugin started through `npx`
+  ([03e75ee]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -515,6 +519,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[03e75ee]: https://github.com/onlyoffice/docspace-mcp/commit/03e75ee41bb831d3f164979cfd847f858caac999/
 [e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/
 [3616a06]: https://github.com/onlyoffice/docspace-mcp/commit/3616a0698b4720ac16b75a4f170534f20ff5ea55/
 [84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/

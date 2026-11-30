@@ -64,6 +64,10 @@ Changelog] format and adhering to [Semantic Versioning].
 - Refer to the "My documents" section as "Files" in the long description of
   the plugin for Codex and the ChatGPT desktop app, and mention form spaces
   there ([e793918]).
+- List only the names of the access levels in the `access` parameter of the
+  `set_room_security` tool and refer to the `get_room_access_levels` tool for
+  the levels available in the room and their descriptions, since they depend
+  on the room type.
 
 ### Fixed
 

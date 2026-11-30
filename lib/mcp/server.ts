@@ -3428,6 +3428,13 @@ async function fromResponse(res: apiCore.Response, s?: z.core.JSONSchema.JSONSch
       ],
     }
 
+    // Clients rarely show the output schema to the model, so the meaning of
+    // the status codes has to come with the result itself.
+    const vs = vectorizationSummary(j.v)
+    if (vs) {
+      c.content.push({type: "text", text: vs})
+    }
+
     if (s) {
       c.structuredContent = j.v
     }
@@ -3454,6 +3461,54 @@ async function fromResponse(res: apiCore.Response, s?: z.core.JSONSchema.JSONSch
   }
 
   return fromError(new Error(`Content-Type ${h} is not supported`))
+}
+
+function vectorizationSummary(v: unknown): string | undefined {
+  const n = [0, 0, 0]
+
+  const walk = (x: unknown): void => {
+    if (Array.isArray(x)) {
+      for (const y of x) {
+        walk(y)
+      }
+      return
+    }
+
+    if (typeof x !== "object" || x === null) {
+      return
+    }
+
+    for (const [k, y] of Object.entries(x)) {
+      if (k === "vectorizationStatus") {
+        if (y === 0 || y === 1 || y === 2) {
+          n[y] += 1
+        }
+      } else {
+        walk(y)
+      }
+    }
+  }
+
+  walk(v)
+
+  const [p, d, f] = n
+  if (p + d + f === 0) {
+    return
+  }
+
+  let m = `Vectorization of the files above: ${d} completed (vectorizationStatus 1), ${p} in progress (0), ${f} failed (2).`
+
+  if (p === 0 && f === 0) {
+    m += " All of them are ready for the AI chat."
+  }
+  if (p > 0) {
+    m += " Files in progress finish on their own; check them again later."
+  }
+  if (f > 0) {
+    m += " Retry the failed files with retry_vectorization."
+  }
+
+  return m
 }
 
 function fromObject(o: object, s?: z.core.JSONSchema.JSONSchema): types.CallToolResult {

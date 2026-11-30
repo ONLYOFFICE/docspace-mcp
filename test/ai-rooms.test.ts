@@ -899,6 +899,56 @@ void test.suite("ai rooms tools", () => {
     assert.match(text(v), /not a chat model/)
   })
 
+  void test("sums up the vectorization of the listed files", async(t) => {
+    const [v] = await callTool(t, [
+      {method: "GET", path: "/api/2.0/files/11", status: 200, body: envelope({files: [
+        {id: 1, title: "a.pdf", vectorizationStatus: 0},
+        {id: 2, title: "b.md", vectorizationStatus: 1},
+        {id: 3, title: "c.md", vectorizationStatus: 1},
+        {id: 4, title: "d.md", vectorizationStatus: null},
+      ], folders: [], current: {id: 11}, total: 4})},
+    ], "get_folder_content", {folderId: 11, filters: {fields: []}})
+
+    assert.ok(!v.isError, text(v))
+    assert.ok(v.content.length === 2)
+    const c = v.content[1]
+    assert.ok(c.type === "text")
+    assert.ok(c.text.includes("2 completed (vectorizationStatus 1), 1 in progress (0), 0 failed (2)."), c.text)
+    assert.match(c.text, /check them again later/)
+    assert.doesNotMatch(c.text, /retry_vectorization|ready for the AI chat/)
+  })
+
+  void test("says that all listed files are vectorized", async(t) => {
+    const [v] = await callTool(t, [
+      {method: "GET", path: "/api/2.0/files/11", status: 200, body: envelope({files: [{id: 1, vectorizationStatus: 1}, {id: 2, vectorizationStatus: 2}], folders: [], current: {id: 11}, total: 2})},
+    ], "get_folder_content", {folderId: 11, filters: {fields: []}})
+
+    const c = v.content[1]
+    assert.ok(c.type === "text")
+    assert.match(c.text, /Retry the failed files with retry_vectorization/)
+    assert.doesNotMatch(c.text, /ready for the AI chat/)
+  })
+
+  void test("adds no vectorization summary to files that are not vectorized", async(t) => {
+    const [v] = await callTool(t, [
+      {method: "GET", path: "/api/2.0/files/11", status: 200, body: envelope({files: [{id: 1, vectorizationStatus: null}, {id: 2}], folders: [], current: {id: 11}, total: 2})},
+    ], "get_folder_content", {folderId: 11, filters: {fields: []}})
+
+    assert.ok(!v.isError, text(v))
+    assert.ok(v.content.length === 1)
+  })
+
+  void test("reads the vectorization of a single file", async(t) => {
+    const [v] = await callTool(t, [
+      {method: "GET", path: "/api/2.0/files/file/1", status: 200, body: envelope({id: 1, title: "a.md", vectorizationStatus: 1})},
+    ], "get_file_info", {fileId: 1, filters: {fields: []}})
+
+    assert.ok(!v.isError, text(v))
+    const c = v.content[1]
+    assert.ok(c.type === "text")
+    assert.match(c.text, /1 completed .* All of them are ready for the AI chat/)
+  })
+
   void test("retries vectorization", async(t) => {
     const [v, s] = await callTool(t, [
       {method: "POST", path: "/api/2.0/ai/vectorization/tasks", status: 200, body: null},

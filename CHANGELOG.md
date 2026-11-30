@@ -27,7 +27,9 @@ Changelog] format and adhering to [Semantic Versioning].
 - Add the `vectorizationStatus` field to the files returned by `get_file_info`
   and the folder listing tools. It reports whether a file in a knowledge base
   is being vectorized (`0`), vectorized (`1`) or failed to vectorize (`2`)
-  ([41bf399]).
+  ([41bf399]). When a result lists such files, the tool adds a summary of how
+  many are vectorized, in progress and failed, since clients rarely show the
+  meaning of the codes in the output schema to the model.
 - Add the `ai_rooms` toolset for the AI rooms of ONLYOFFICE Apps 4.1, which
   the portal shows in the AI Chat section:
   `get_ai_config`, `get_ai_rooms_folder`, `create_ai_room`, `delete_ai_room`,

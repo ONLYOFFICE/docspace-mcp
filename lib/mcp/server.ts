@@ -43,51 +43,54 @@ const ListToolsInputSchema = z.object({
 
 const ListToolsInputJsonSchema = z.toJSONSchema(ListToolsInputSchema, {io: "input"})
 
-const RoomInvitationAccessSchema = z.union([
-  z.literal(0).describe("None. No access to the room."),
-  z.literal(2).describe("Viewer. File viewing."),
-  z.literal(5).describe("Reviewer. Operations with existing files: viewing, reviewing, commenting."),
-  z.literal(6).describe("Commenter. Operations with existing files: viewing, commenting."),
-  z.literal(7).describe("Form filler. Form fillers can fill out forms and view only their completed/started forms within the Complete and In Process folders."),
-  z.literal(9).describe("Room manager (Paid). Room managers can manage the assigned rooms, invite new users and assign roles below their level."),
-  z.literal(10).describe("Editor. Operations with existing files: viewing, editing, form filling, reviewing, commenting."),
-  z.literal(11).describe("Content creator. Content creators can create and edit files in the room, but can't manage users, or access settings."),
-])
+const RoomAccessLevels = {
+  0: "None",
+  2: "Viewer",
+  5: "Reviewer",
+  6: "Commenter",
+  7: "Form filler",
+  9: "Room manager",
+  10: "Editor",
+  11: "Content creator",
+} as const
 
-const FormFillingRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[4],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
+type RoomAccessLevel = keyof typeof RoomAccessLevels
 
-const CollaborationRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[1],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[6],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
+type RoomAccessDescriptions = Partial<Record<RoomAccessLevel, string>>
 
-const CustomRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[1],
-  RoomInvitationAccessSchema._zod.def.options[2],
-  RoomInvitationAccessSchema._zod.def.options[3],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[6],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
+const DefaultRoomAccessDescriptions: Record<RoomAccessLevel, string> = {
+  0: "No access to the room.",
+  2: "File viewing.",
+  5: "Operations with existing files: viewing, reviewing, commenting.",
+  6: "Operations with existing files: viewing, commenting.",
+  7: "Form fillers can fill out forms and view only their completed/started forms within the Complete and In Process folders.",
+  9: "Room managers can manage the assigned rooms, invite new users and assign roles below their level.",
+  10: "Operations with existing files: viewing, editing, form filling, reviewing, commenting.",
+  11: "Content creators can create and edit files in the room, but can't manage users, or access settings.",
+}
 
-const PublicRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
+type RoomAccessLiterals = [z.ZodLiteral<RoomAccessLevel>, z.ZodLiteral<RoomAccessLevel>, ...z.ZodLiteral<RoomAccessLevel>[]]
 
-const VirtualDataRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[1],
-  RoomInvitationAccessSchema._zod.def.options[4],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[6],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
+const RoomAccessLevelSchema = z.union(
+  Object.entries(RoomAccessLevels).map(([k, n]) => z.literal(Number(k) as RoomAccessLevel).describe(n)) as RoomAccessLiterals,
+)
+
+function roomInvitationAccessSchema(a: RoomAccessLevel[], d: RoomAccessDescriptions = {}) {
+  const o = a.map((l) => z.literal(l).describe(`${RoomAccessLevels[l]}. ${d[l] ?? DefaultRoomAccessDescriptions[l]}`))
+  return z.union(o as RoomAccessLiterals)
+}
+
+const RoomInvitationAccessSchema = roomInvitationAccessSchema([0, 2, 5, 6, 7, 9, 10, 11])
+
+const FormFillingRoomInvitationAccessSchema = roomInvitationAccessSchema([7, 9, 11])
+
+const CollaborationRoomInvitationAccessSchema = roomInvitationAccessSchema([2, 9, 10, 11])
+
+const CustomRoomInvitationAccessSchema = roomInvitationAccessSchema([2, 5, 6, 9, 10, 11])
+
+const PublicRoomInvitationAccessSchema = roomInvitationAccessSchema([9, 11])
+
+const VirtualDataRoomInvitationAccessSchema = roomInvitationAccessSchema([2, 7, 9, 10, 11])
 
 const RoomsSearchAreaSchema = z.union([
   z.literal("Active").describe("The rooms in use, except private rooms."),
@@ -425,7 +428,7 @@ const SetRoomSecurityInputSchema = z.object({
             string().
             optional().
             describe("The email of the user to invite or remove. Mutually exclusive with User ID."),
-          access: unionToEnum(RoomInvitationAccessSchema, "The access level to grant to the user. May vary depending on the type of room.").
+          access: unionToEnum(RoomAccessLevelSchema, "The access level to grant to the user. The available levels and their descriptions depend on the type of room. Get them with the get_room_access_levels tool.").
             optional(),
         }).
         describe("The invitation or removal of a user. Must contain either User ID or User Email.").

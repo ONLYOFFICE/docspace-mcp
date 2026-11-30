@@ -51,7 +51,8 @@ Changelog] format and adhering to [Semantic Versioning].
   space collects the results of filled forms into an XLSX spreadsheet. The
   descriptions of the room type and of the form space access levels follow
   the Forms app. In other rooms, Form filler is described as viewing, form
-  filling, reviewing and commenting, as in the ONLYOFFICE Apps client.
+  filling, reviewing and commenting, as in the ONLYOFFICE Apps client
+  ([803c1a4]).
 
 ### Changed
 
@@ -519,6 +520,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[803c1a4]: https://github.com/onlyoffice/docspace-mcp/commit/803c1a4149f6ac4a935f3c236efbfacbdaded2af/
 [f385096]: https://github.com/onlyoffice/docspace-mcp/commit/f3850965931c9e0d6df6b14aa48ef3bc310ede32/
 [b4836b9]: https://github.com/onlyoffice/docspace-mcp/commit/b4836b9335a4fa5cd65532c47a3e2931c5f0c584/
 [03e75ee]: https://github.com/onlyoffice/docspace-mcp/commit/03e75ee41bb831d3f164979cfd847f858caac999/

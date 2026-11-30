@@ -22,6 +22,7 @@ import type {
   DeleteSchema,
   DocsBuilderRequestDtoSchema,
   DownloadRequestDtoSchema,
+  GetAiRoomProjectsFiltersSchema,
   GetAiRoomsFolderFiltersSchema,
   GetFileInfoFiltersSchema,
   GetFolderFiltersSchema,
@@ -42,6 +43,7 @@ import type {
 import {
   AiProjectModelDtoSchema,
   AiProjectSourcesDtoSchema,
+  AiRoomProjectDtoSchema,
   AiSkillsDtoSchema,
   FileDtoSchema,
   FileOperationDtoSchema,
@@ -58,9 +60,13 @@ export type LinkAiProjectSourcesOptions = z.input<typeof AiProjectSourcesRequest
 export type UnlinkAiProjectSourcesOptions = z.input<typeof AiProjectSourcesRequestSchema>
 export type UpdateAiProjectModelOptions = z.input<typeof UpdateAiProjectModelRequestSchema>
 
+// AiHubController: Filters
+export type GetAiRoomProjectsFilters = z.input<typeof GetAiRoomProjectsFiltersSchema>
+
 // AiHubController: Responses
 export type GetAiProjectSourcesResponse = z.output<typeof AiProjectSourcesDtoSchema>
 export type GetAiRoomSkillsResponse = z.output<typeof AiSkillsDtoSchema>
+export type GetAiRoomProjectsResponse = z.output<typeof AiRoomProjectDtoSchema>[]
 export type GetAiProjectModelResponse = z.output<typeof AiProjectModelDtoSchema>
 export type UpdateAiProjectModelResponse = z.output<typeof AiProjectModelDtoSchema>
 
@@ -267,6 +273,38 @@ export class FilesService {
     const [p, res] = f.v
 
     const e = AiSkillsDtoSchema.safeParse(p)
+    if (!e.success) {
+      return error(new Error("Parsing response.", {cause: e.error}))
+    }
+
+    return ok([e.data, res])
+  }
+
+  /**
+   * Lists the AI projects that use an instructions or a knowledge room and that
+   * the caller may read.
+   *
+   * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Server/Api/AiHubController.cs/#L185 | ONLYOFFICE Apps Reference}
+   */
+  async getAiRoomProjects(id: number, filters?: GetAiRoomProjectsFilters): Promise<Result<[GetAiRoomProjectsResponse, Response], Error>> {
+    const u = this.c.createUrl(`api/2.0/files/rooms/${id}/projects`, filters)
+    if (u.err) {
+      return error(new Error("Creating URL.", {cause: u.err}))
+    }
+
+    const req = this.c.createRequest("GET", u.v)
+    if (req.err) {
+      return error(new Error("Creating request.", {cause: req.err}))
+    }
+
+    const f = await this.c.fetch(req.v)
+    if (f.err) {
+      return error(new Error("Fetching request.", {cause: f.err}))
+    }
+
+    const [p, res] = f.v
+
+    const e = z.array(AiRoomProjectDtoSchema).safeParse(p)
     if (!e.success) {
       return error(new Error("Parsing response.", {cause: e.error}))
     }

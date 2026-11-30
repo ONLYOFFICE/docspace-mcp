@@ -22,7 +22,7 @@ Imagine you lead the support team at Meridian Corp. Your team answers customer q
 - [Create an agent, add the skill set and the knowledge base to it and choose a model](#step-4-create-the-agent)
 - [Share the agent with your team](#step-6-share-the-agent-with-your-team)
 
-This tutorial uses the `get_ai_config`, `create_ai_room`, `upload_file`, `get_ai_skills`, `copy_batch_items`, `get_folder_content`, `retry_vectorization`, `link_ai_agent_sources`, `get_ai_agent_sources`, `get_ai_profiles`, `set_ai_agent_model`, `get_room_access_levels`, `set_room_security` and `delete_ai_room` tools.
+This tutorial uses the `get_ai_config`, `create_ai_room`, `upload_file`, `get_ai_skills`, `copy_batch_items`, `get_folder_content`, `retry_vectorization`, `link_ai_agent_sources`, `get_ai_agent_sources`, `get_ai_profiles`, `set_ai_agent_model`, `get_room_access_levels`, `set_room_security`, `get_ai_source_agents` and `delete_ai_room` tools.
 
 ## Before you proceed
 
@@ -124,6 +124,7 @@ This calls `get_ai_agent_sources` and lists the skill sets and knowledge bases o
 >
 > - An agent holds no files of its own: everything the assistant uses comes from its skill sets and knowledge bases. An agent uses up to 20 skill sets and 20 knowledge bases.
 > - Adding a skill set or a knowledge base gives every agent member read access to it. To take it away, ask the AI to remove it from the agent; it calls `unlink_ai_agent_sources`.
+> - One skill set or knowledge base can serve several agents. To see which agents use it, ask the AI; it calls `get_ai_source_agents`.
 
 ### Step 5: Choose the model
 
@@ -170,4 +171,4 @@ AI rooms cannot be archived. When an agent is no longer needed, ask the AI to de
 Delete the "Meridian Support Assistant" agent.
 ```
 
-The AI calls `delete_ai_room`. **The deletion is permanent:** the room and all its files are removed without going to the trash. Deleting an agent does not delete its skill sets and knowledge bases; delete them separately if they are no longer needed. A deleted skill set or knowledge base is removed from every agent that uses it. The `delete_ai_room` tool refuses rooms of other types, which are archived with `archive_room` instead.
+The AI calls `delete_ai_room`. **The deletion is permanent:** the room and all its files are removed without going to the trash. Deleting an agent does not delete its skill sets and knowledge bases; delete them separately if they are no longer needed. A deleted skill set or knowledge base is removed from every agent that uses it, so check with `get_ai_source_agents` first. The `delete_ai_room` tool refuses rooms of other types, which are archived with `archive_room` instead.

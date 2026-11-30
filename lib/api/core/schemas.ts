@@ -736,6 +736,7 @@ export const FolderDtoSchema = FileEntryDtoSchema.extend({
   private: z.boolean().optional().describe("Specifies if the folder is private or not."),
   type: zod.unionToEnum(FolderType, "The folder type.").optional(),
   inRoom: z.boolean().optional().describe("Specifies if the folder is placed in the room or not."),
+  linkedProjectsCount: z.number().nullable().optional().describe("How many agents (AI projects) use the room, including the agents the user may not read. Filled in for a skill set and a knowledge base only, null for other rooms."),
 })
 
 /**
@@ -761,6 +762,7 @@ export const FolderDtoFieldSchema = z.union([
   // ...wrapUnion(WatermarkDtoFieldSchema, "watermark").options,
   z.literal("type").describe("The folder type."),
   z.literal("inRoom").describe("Specifies if the folder is placed in the room or not."),
+  z.literal("linkedProjectsCount").describe("How many agents use the skill set or knowledge base."),
   // z.literal("quotaLimit").describe("The folder quota limit."),
   // z.literal("isCustomQuota").describe("Specifies if the folder room has a custom quota or not."),
   // z.literal("usedSpace").describe("How much folder space is used (counter)."),
@@ -840,6 +842,15 @@ export const AiProjectSourceDtoSchema = z.looseObject({
 export const AiProjectSourcesDtoSchema = z.looseObject({
   instructionsRooms: z.array(AiProjectSourceDtoSchema).optional().describe("The skill sets of the agent."),
   knowledgeRooms: z.array(AiProjectSourceDtoSchema).optional().describe("The knowledge bases of the agent."),
+})
+
+/**
+ * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Server/ApiModels/ResponseDto/AiRoomProjectDto.cs/#L39 | ONLYOFFICE Apps Reference}
+ */
+export const AiRoomProjectDtoSchema = z.looseObject({
+  id: z.number().optional().describe("The agent ID."),
+  title: z.string().optional().describe("The agent title."),
+  logo: LogoDtoSchema.optional().describe("The agent logo."),
 })
 
 /**
@@ -1136,6 +1147,14 @@ export const GetRoomsFolderFiltersSchema = z.object({
 
 export const GetAiRoomsFolderFiltersSchema = GetRoomsFolderFiltersSchema.omit({searchArea: true}).extend({
   type: z.array(zod.unionToEnum(AiRoomTypeSchema, "The filter by AI room type.")).optional(),
+})
+
+/**
+ * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Server/ApiModels/RequestDto/GetAiRoomProjectsRequestDto.cs/#L39 | ONLYOFFICE Apps Reference}
+ */
+export const GetAiRoomProjectsFiltersSchema = z.object({
+  count: z.number().min(1).max(50).default(30).describe("The maximum number of agents to retrieve."),
+  startIndex: z.number().min(0).optional().describe("The zero-based index of the first agent to retrieve in a paginated request."),
 })
 
 export const GetFullByFilterFiltersSchema = z.object({

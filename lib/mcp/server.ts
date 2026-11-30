@@ -797,6 +797,19 @@ const GetAiSkillsOutputSchema = core.SuccessApiResponseSchema.extend({
 
 const GetAiSkillsOutputJsonSchema = z.toJSONSchema(GetAiSkillsOutputSchema)
 
+const GetAiSourceAgentsInputSchema = z.object({
+  roomId: z.number().describe("The ID of the skill set or knowledge base."),
+  filters: core.GetAiRoomProjectsFiltersSchema.describe("The filters to apply to the list of agents."),
+})
+
+const GetAiSourceAgentsInputJsonSchema = z.toJSONSchema(GetAiSourceAgentsInputSchema, {io: "input"})
+
+const GetAiSourceAgentsOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: z.array(core.AiRoomProjectDtoSchema).describe("The agents that use the room and that the user may read."),
+})
+
+const GetAiSourceAgentsOutputJsonSchema = z.toJSONSchema(GetAiSourceAgentsOutputSchema)
+
 const RetryVectorizationInputSchema = z.object({
   fileIds: z.array(z.number()).min(1).describe("The IDs of the files in a knowledge base to vectorize again."),
 })
@@ -1350,7 +1363,7 @@ export const regularToolsets = [
       {
         name: "get_ai_rooms_folder",
         title: "Get AI Rooms Folder",
-        description: "Get the agents, skill sets and knowledge bases of the AI Chat section, without its chats. These rooms are not listed by get_rooms_folder.",
+        description: "Get the agents, skill sets and knowledge bases of the AI Chat section, without its chats. These rooms are not listed by get_rooms_folder. For a skill set or a knowledge base, linkedProjectsCount tells how many agents use it.",
         inputSchema: GetAiRoomsFolderInputJsonSchema,
         outputSchema: GetAiRoomsFolderOutputJsonSchema,
         annotations: {
@@ -1376,7 +1389,7 @@ export const regularToolsets = [
       {
         name: "delete_ai_room",
         title: "Delete AI Room",
-        description: "Delete an agent, a skill set or a knowledge base with all its files. The deletion is permanent: the room does not go to the trash, and AI rooms cannot be archived. A deleted skill set or knowledge base is removed from the agents that use it. Rooms of other types are refused.",
+        description: "Delete an agent, a skill set or a knowledge base with all its files. The deletion is permanent: the room does not go to the trash, and AI rooms cannot be archived. A deleted skill set or knowledge base is removed from the agents that use it, which get_ai_source_agents lists. Rooms of other types are refused.",
         inputSchema: DeleteAiRoomInputJsonSchema,
         annotations: {
           title: "Delete AI Room",
@@ -1419,6 +1432,19 @@ export const regularToolsets = [
           title: "Unlink AI Agent Sources",
           readOnlyHint: false,
           destructiveHint: true,
+          openWorldHint: false,
+        },
+      },
+      {
+        name: "get_ai_source_agents",
+        title: "Get AI Source Agents",
+        description: "Get the agents that use a skill set or a knowledge base, sorted by title. Only the agents the user may read are listed, so the list can be shorter than the linkedProjectsCount of the room.",
+        inputSchema: GetAiSourceAgentsInputJsonSchema,
+        outputSchema: GetAiSourceAgentsOutputJsonSchema,
+        annotations: {
+          title: "Get AI Source Agents",
+          readOnlyHint: true,
+          destructiveHint: false,
           openWorldHint: false,
         },
       },
@@ -1570,6 +1596,7 @@ export class Server {
     get_ai_agent_sources: this.handleGetAiAgentSources.bind(this),
     get_ai_rooms_folder: this.handleGetAiRoomsFolder.bind(this),
     get_ai_skills: this.handleGetAiSkills.bind(this),
+    get_ai_source_agents: this.handleGetAiSourceAgents.bind(this),
     get_all_people: this.handleGetAllPeople.bind(this),
     get_file_info: this.handleGetFileInfo.bind(this),
     get_folder_content: this.handleGetFolderContent.bind(this),
@@ -3030,6 +3057,22 @@ export class Server {
     const [, res] = gr.v
 
     return await fromResponse(res, GetAiSkillsOutputJsonSchema)
+  }
+
+  private async handleGetAiSourceAgents(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = GetAiSourceAgentsInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const gr = await this.client.files.getAiRoomProjects(pr.data.roomId, pr.data.filters)
+    if (gr.err) {
+      return fromAiError("Getting AI source agents.", gr.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
+    }
+
+    const [, res] = gr.v
+
+    return await fromResponse(res, GetAiSourceAgentsOutputJsonSchema)
   }
 
   private async handleLinkAiAgentSources(req: types.CallToolRequest): Promise<types.CallToolResult> {

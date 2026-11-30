@@ -180,6 +180,14 @@ void test.suite("ai room schemas", () => {
     assert.deepEqual(p.data, v)
   })
 
+  for (const [v, n] of [[2, 2], [null, null]] as const) {
+    void test(`parses a room with linkedProjectsCount ${n}`, () => {
+      const p = core.FolderDtoSchema.safeParse({id: 10, roomType: 10, linkedProjectsCount: v})
+      assert.ok(p.success)
+      assert.ok(p.data.linkedProjectsCount === n)
+    })
+  }
+
   void test("parses ai skills", () => {
     const v = {
       rooms: [
@@ -407,6 +415,19 @@ void test.suite("ai rooms client", () => {
     assert.ok(a[0].url.pathname === "/api/2.0/files/rooms/12/skills")
   })
 
+  void test("gets the ai projects of a room", async() => {
+    const [c, a] = setupClient(200, {...envelope([{id: 12, title: "Agent", logo}]) as object, count: 1, total: 1})
+
+    const r = await c.files.getAiRoomProjects(10, {count: 5, startIndex: 5})
+    assert.ok(r.err === undefined, messages(r.err))
+    assert.ok(r.v[0][0].id === 12)
+
+    assert.ok(a[0].method === "GET")
+    assert.ok(a[0].url.pathname === "/api/2.0/files/rooms/10/projects")
+    assert.ok(a[0].url.searchParams.get("count") === "5")
+    assert.ok(a[0].url.searchParams.get("startIndex") === "5")
+  })
+
   void test("gets an ai project model that is not set", async() => {
     const [c, a] = setupClient(200, envelope({}))
 
@@ -602,6 +623,7 @@ void test.suite("ai rooms tools", () => {
       "get_ai_profiles",
       "get_ai_rooms_folder",
       "get_ai_skills",
+      "get_ai_source_agents",
       "link_ai_agent_sources",
       "retry_vectorization",
       "set_ai_agent_model",
@@ -811,6 +833,25 @@ void test.suite("ai rooms tools", () => {
     ], "get_ai_agent_sources", {roomId: 12})
 
     assert.ok(!v.isError, text(v))
+  })
+
+  void test("gets the agents that use a source", async(t) => {
+    const [v, s] = await callTool(t, [
+      {method: "GET", path: "/api/2.0/files/rooms/10/projects", status: 200, body: {...envelope([{id: 12, title: "Agent", logo}]) as object, count: 1, total: 1}},
+    ], "get_ai_source_agents", {roomId: 10, filters: {}})
+
+    assert.ok(!v.isError, text(v))
+    assert.ok(s[0].url.searchParams.get("count") === "30")
+    assert.deepEqual((v.structuredContent as {response: unknown}).response, [{id: 12, title: "Agent", logo}])
+  })
+
+  void test("explains a room that is not a source", async(t) => {
+    const [v] = await callTool(t, [
+      {method: "GET", path: "/api/2.0/files/rooms/12/projects", status: 404},
+    ], "get_ai_source_agents", {roomId: 12, filters: {}})
+
+    assert.ok(v.isError)
+    assert.match(text(v), /not of the type the tool expects/)
   })
 
   void test("gets ai skills", async(t) => {

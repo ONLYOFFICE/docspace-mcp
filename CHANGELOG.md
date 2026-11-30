@@ -44,6 +44,13 @@ Changelog] format and adhering to [Semantic Versioning].
   `create_ai_room` match the statuses the portal returns: a file that has
   never been queued for vectorization is refused with 403, not 404, and
   accounts of both the User and Guest types cannot create AI rooms ([23a7cd6]).
+- Add the `get_ai_source_agents` tool to the `ai_rooms` toolset. It lists the
+  agents that use a skill set or a knowledge base through
+  `GET api/2.0/files/rooms/{id}/projects`, so the assistant can tell which
+  agents a change or a deletion of the room affects. Add the
+  `linkedProjectsCount` field to the rooms returned by the room tools, which
+  counts the agents that use a skill set or a knowledge base, including the
+  ones the user may not read.
 - Name the AI rooms as the AI Chat section of ONLYOFFICE Apps 4.1 does in the
   tool descriptions and the documentation: skill sets (Instructions rooms),
   knowledge bases (Knowledge rooms) and agents (AI projects), with their

@@ -96,9 +96,9 @@ const KnowledgeRoomInvitationAccessSchema = z.union([
   RoomInvitationAccessSchema._zod.def.options[7],
 ])
 
-const AiProjectInvitationAccessSchema = z.union([
-  z.literal(2).describe("Member. Members chat in the project and read the linked instructions and knowledge rooms."),
-  z.literal(9).describe("Project manager (Paid). Project managers also change the project, its linked rooms and its model, and invite new users."),
+const AiAgentInvitationAccessSchema = z.union([
+  z.literal(2).describe("Member. Members chat with the agent and read its skill sets and knowledge bases."),
+  z.literal(9).describe("Agent manager (Paid). Agent managers also rename the agent, change its skill sets, knowledge bases and model, and invite new users."),
 ])
 
 // The room manager and content creator descriptions follow the invitation
@@ -126,7 +126,7 @@ const RoomsRoomTypeSchema = z.union([
 const RoomsSearchAreaSchema = z.union([
   z.literal("Active").describe("The rooms in use, except private rooms."),
   z.literal("Archive").describe("The archived rooms, including archived form spaces."),
-  z.literal("Any").describe("All rooms in use and archived, including form spaces and AI agents."),
+  z.literal("Any").describe("All rooms in use and archived, including form spaces and legacy AI agents."),
   z.literal("RecentByLinks").describe("The rooms recently opened by links."),
   z.literal("Templates").describe("The room templates."),
 ])
@@ -660,7 +660,7 @@ const UploadFileInputSchema = z.object({
   parentId: z.number().describe("The ID of the room or folder to upload the file to."),
   filename: z.string().describe("The file name with an extension to upload."),
   content: z.string().describe("The content of the file to upload."),
-  overwrite: z.boolean().optional().describe("Whether to save the content as a new version of the file with the same name in the room or folder, keeping its ID, such as to change a skill. The former versions stay in the version history. A file that the user cannot edit, such as a file in a knowledge room, is not overwritten: delete it and upload it again instead. When false or omitted, the file is uploaded as a new file and gets a new name if the name is taken."),
+  overwrite: z.boolean().optional().describe("Whether to save the content as a new version of the file with the same name in the room or folder, keeping its ID, such as to change a skill. The former versions stay in the version history. A file that the user cannot edit, such as a file in a knowledge base, is not overwritten: delete it and upload it again instead. When false or omitted, the file is uploaded as a new file and gets a new name if the name is taken."),
 })
 
 const UploadFileInputJsonSchema = z.toJSONSchema(UploadFileInputSchema, {io: "input"})
@@ -696,18 +696,18 @@ function portalFileTitle(s: string): string {
   return t.replace(/[\t*+:"<>?|\\/\uD800-\uDFFF]/g, "_")
 }
 
-const aiProjectIdDescription = "The ID of the AI project."
+const aiAgentIdDescription = "The ID of the agent (AI project, roomType 12)."
 
-const AiProjectSourcesInputSchema = z.object({
-  roomId: z.number().describe(aiProjectIdDescription),
-  roomIds: z.array(z.number()).min(1).max(40).describe("The IDs of the instructions and knowledge rooms."),
+const AiAgentSourcesInputSchema = z.object({
+  roomId: z.number().describe(aiAgentIdDescription),
+  roomIds: z.array(z.number()).min(1).max(40).describe("The IDs of the skill sets and knowledge bases."),
 })
 
-const AiProjectSourcesInputJsonSchema = z.toJSONSchema(AiProjectSourcesInputSchema, {io: "input"})
+const AiAgentSourcesInputJsonSchema = z.toJSONSchema(AiAgentSourcesInputSchema, {io: "input"})
 
 const CreateAiRoomInputSchema = z.object({
   title: z.string().trim().min(1).max(170).describe("The title of the room to create."),
-  roomType: unionToEnum(core.AiRoomTypeSchema, "The type of the AI room to create."),
+  roomType: unionToEnum(core.AiRoomTypeSchema, "The type of the AI room to create: an agent, a skill set or a knowledge base."),
   tags: z.array(z.string()).optional().describe("The tags of the room."),
   color: z.string().regex(/^[0-9a-fA-F]{6}$/).optional().describe("The color of the room logo, a hex code of six digits without #, such as 7757D9."),
   filters: core.CreateRoomFiltersSchema.describe("The filters to apply to the room creation."),
@@ -722,21 +722,21 @@ const CreateAiRoomOutputSchema = core.SuccessApiResponseSchema.extend({
 const CreateAiRoomOutputJsonSchema = z.toJSONSchema(CreateAiRoomOutputSchema)
 
 const DeleteAiRoomInputSchema = z.object({
-  roomId: z.number().describe("The ID of the instructions room, knowledge room or AI project to delete."),
+  roomId: z.number().describe("The ID of the agent, skill set or knowledge base to delete."),
 })
 
 const DeleteAiRoomInputJsonSchema = z.toJSONSchema(DeleteAiRoomInputSchema, {io: "input"})
 
 const GetAiConfigOutputSchema = z.object({
   aiReady: z.boolean().describe("Specifies if AI is enabled and configured on the portal. AI rooms are available only when it is true."),
-  vectorizationEnabled: z.boolean().describe("Specifies if vectorization is enabled. Knowledge rooms can be created and filled only when it is true."),
+  vectorizationEnabled: z.boolean().describe("Specifies if vectorization is enabled. Knowledge bases can be created and filled only when it is true."),
 })
 
 const GetAiConfigOutputJsonSchema = z.toJSONSchema(GetAiConfigOutputSchema)
 
 const GetAiProfilesOutputSchema = z.object({
   profiles: z.array(z.object({
-    id: z.string().describe("The profile ID to pass to set_ai_project_model."),
+    id: z.string().describe("The profile ID to pass to set_ai_agent_model."),
     name: z.string().describe("The profile name."),
     providerType: z.string().describe("The provider of the model."),
     modelId: z.string().describe("The model ID at the provider."),
@@ -747,31 +747,31 @@ const GetAiProfilesOutputSchema = z.object({
 
 const GetAiProfilesOutputJsonSchema = z.toJSONSchema(GetAiProfilesOutputSchema)
 
-const GetAiProjectModelInputSchema = z.object({
-  roomId: z.number().describe(aiProjectIdDescription),
+const GetAiAgentModelInputSchema = z.object({
+  roomId: z.number().describe(aiAgentIdDescription),
 })
 
-const GetAiProjectModelInputJsonSchema = z.toJSONSchema(GetAiProjectModelInputSchema, {io: "input"})
+const GetAiAgentModelInputJsonSchema = z.toJSONSchema(GetAiAgentModelInputSchema, {io: "input"})
 
-const GetAiProjectModelOutputSchema = core.SuccessApiResponseSchema.extend({
-  response: core.AiProjectModelDtoSchema.describe("The model of the AI project chat."),
+const GetAiAgentModelOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: core.AiProjectModelDtoSchema.describe("The chat model of the agent."),
 })
 
-const GetAiProjectModelOutputJsonSchema = z.toJSONSchema(GetAiProjectModelOutputSchema)
+const GetAiAgentModelOutputJsonSchema = z.toJSONSchema(GetAiAgentModelOutputSchema)
 
 const ResponseEnvelopeSchema = z.looseObject({})
 
-const GetAiProjectSourcesInputSchema = z.object({
-  roomId: z.number().describe(aiProjectIdDescription),
+const GetAiAgentSourcesInputSchema = z.object({
+  roomId: z.number().describe(aiAgentIdDescription),
 })
 
-const GetAiProjectSourcesInputJsonSchema = z.toJSONSchema(GetAiProjectSourcesInputSchema, {io: "input"})
+const GetAiAgentSourcesInputJsonSchema = z.toJSONSchema(GetAiAgentSourcesInputSchema, {io: "input"})
 
-const GetAiProjectSourcesOutputSchema = core.SuccessApiResponseSchema.extend({
-  response: core.AiProjectSourcesDtoSchema.describe("The rooms linked to the AI project."),
+const GetAiAgentSourcesOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: core.AiProjectSourcesDtoSchema.describe("The skill sets and knowledge bases of the agent."),
 })
 
-const GetAiProjectSourcesOutputJsonSchema = z.toJSONSchema(GetAiProjectSourcesOutputSchema)
+const GetAiAgentSourcesOutputJsonSchema = z.toJSONSchema(GetAiAgentSourcesOutputSchema)
 
 const GetAiRoomsFolderInputSchema = z.object({
   filters: core.GetAiRoomsFolderFiltersSchema.describe("The filters to apply to the AI rooms section."),
@@ -786,35 +786,35 @@ const GetAiRoomsFolderOutputSchema = core.SuccessApiResponseSchema.extend({
 const GetAiRoomsFolderOutputJsonSchema = z.toJSONSchema(GetAiRoomsFolderOutputSchema)
 
 const GetAiSkillsInputSchema = z.object({
-  roomId: z.number().describe("The ID of the instructions room or the AI project."),
+  roomId: z.number().describe("The ID of the skill set or the agent."),
 })
 
 const GetAiSkillsInputJsonSchema = z.toJSONSchema(GetAiSkillsInputSchema, {io: "input"})
 
 const GetAiSkillsOutputSchema = core.SuccessApiResponseSchema.extend({
-  response: core.AiSkillsDtoSchema.describe("The instructions rooms with their skills."),
+  response: core.AiSkillsDtoSchema.describe("The skill sets with their skills."),
 })
 
 const GetAiSkillsOutputJsonSchema = z.toJSONSchema(GetAiSkillsOutputSchema)
 
 const RetryVectorizationInputSchema = z.object({
-  fileIds: z.array(z.number()).min(1).describe("The IDs of the files in a knowledge room to vectorize again."),
+  fileIds: z.array(z.number()).min(1).describe("The IDs of the files in a knowledge base to vectorize again."),
 })
 
 const RetryVectorizationInputJsonSchema = z.toJSONSchema(RetryVectorizationInputSchema, {io: "input"})
 
-const SetAiProjectModelInputSchema = z.object({
-  roomId: z.number().describe(aiProjectIdDescription),
+const SetAiAgentModelInputSchema = z.object({
+  roomId: z.number().describe(aiAgentIdDescription),
   profileId: z.uuid().describe("The ID of a chat model profile from get_ai_profiles."),
 })
 
-const SetAiProjectModelInputJsonSchema = z.toJSONSchema(SetAiProjectModelInputSchema, {io: "input"})
+const SetAiAgentModelInputJsonSchema = z.toJSONSchema(SetAiAgentModelInputSchema, {io: "input"})
 
-const SetAiProjectModelOutputSchema = core.SuccessApiResponseSchema.extend({
-  response: core.AiProjectModelDtoSchema.describe("The model of the AI project chat."),
+const SetAiAgentModelOutputSchema = core.SuccessApiResponseSchema.extend({
+  response: core.AiProjectModelDtoSchema.describe("The chat model of the agent."),
 })
 
-const SetAiProjectModelOutputJsonSchema = z.toJSONSchema(SetAiProjectModelOutputSchema)
+const SetAiAgentModelOutputJsonSchema = z.toJSONSchema(SetAiAgentModelOutputSchema)
 
 const PrepareLocalUploadInputSchema = z.object({})
 
@@ -1184,7 +1184,7 @@ export const regularToolsets = [
       {
         name: "set_room_security",
         title: "Set Room Access",
-        description: "Invite or remove users from a room.",
+        description: "Invite or remove users from a room. A user removed from an agent (AI project) also loses their chats with it, including their files, permanently.",
         inputSchema: SetRoomSecurityInputJsonSchema,
         outputSchema: SetRoomSecurityOutputJsonSchema,
         annotations: {
@@ -1332,12 +1332,12 @@ export const regularToolsets = [
   },
   {
     name: "ai_rooms",
-    description: "Operations for working with AI rooms: instructions rooms with skills, knowledge rooms with files for retrieval, and AI projects that link them, set the chat model and are shared with a team. Requires ONLYOFFICE Apps 4.1 or later with AI enabled on the portal.",
+    description: "Operations for working with AI rooms, which the portal shows in the AI Chat section: agents (AI projects) that bring a chat model, skill sets and knowledge bases together and are shared with a team, skill sets (Instructions rooms) with skills, and knowledge bases (Knowledge rooms) with files for retrieval. Requires ONLYOFFICE Apps 4.1 or later with AI enabled on the portal.",
     tools: [
       {
         name: "get_ai_config",
         title: "Get AI Config",
-        description: "Get whether AI and vectorization are enabled on the portal. Call it before working with AI rooms: when aiReady is false, the other AI room tools are refused, and when vectorizationEnabled is false, knowledge rooms cannot be created or filled.",
+        description: "Get whether AI and vectorization are enabled on the portal. Call it before working with AI rooms: when aiReady is false, the other AI room tools are refused, and when vectorizationEnabled is false, knowledge bases cannot be created or filled.",
         inputSchema: z.toJSONSchema(z.object({}), {io: "input"}),
         outputSchema: GetAiConfigOutputJsonSchema,
         annotations: {
@@ -1350,7 +1350,7 @@ export const regularToolsets = [
       {
         name: "get_ai_rooms_folder",
         title: "Get AI Rooms Folder",
-        description: "Get the AI rooms section with instructions rooms, knowledge rooms and AI projects. These rooms are not listed by get_rooms_folder.",
+        description: "Get the agents, skill sets and knowledge bases of the AI Chat section, without its chats. These rooms are not listed by get_rooms_folder.",
         inputSchema: GetAiRoomsFolderInputJsonSchema,
         outputSchema: GetAiRoomsFolderOutputJsonSchema,
         annotations: {
@@ -1363,7 +1363,7 @@ export const regularToolsets = [
       {
         name: "create_ai_room",
         title: "Create AI Room",
-        description: "Create an AI room. An instructions room (10) holds skills: Markdown files uploaded with upload_file into the room itself, each starting with a YAML frontmatter between two --- lines with name (lowercase letters, digits and single hyphens, up to 64 characters) and description (up to 1024 characters); a room holds up to 100 skills. A knowledge room (11) holds files that are vectorized for retrieval, such as txt, md, docx, xlsx, pptx and pdf up to 30 MB: upload text with upload_file or copy documents into it with copy_batch_items; it can be created and filled only while vectorization is enabled. An AI project (12) holds no files: link instructions and knowledge rooms to it with link_ai_project_sources, choose its chat model with set_ai_project_model and invite the team with set_room_security.",
+        description: "Create an agent, a skill set or a knowledge base. A skill set (Instructions room, roomType 10) holds skills: Markdown files uploaded with upload_file into the room itself, each starting with a YAML frontmatter between two --- lines with name (lowercase letters, digits and single hyphens, up to 64 characters) and description (up to 1024 characters); a skill set holds up to 100 skills. A knowledge base (Knowledge room, roomType 11) holds files that are vectorized for retrieval, such as txt, md, docx, xlsx, pptx and pdf up to 30 MB: upload text with upload_file or copy documents into it with copy_batch_items; it can be created and filled only while vectorization is enabled. An agent (AI project, roomType 12) holds no files: add skill sets and knowledge bases to it with link_ai_agent_sources, choose its chat model with set_ai_agent_model and invite the team with set_room_security.",
         inputSchema: CreateAiRoomInputJsonSchema,
         outputSchema: CreateAiRoomOutputJsonSchema,
         annotations: {
@@ -1376,7 +1376,7 @@ export const regularToolsets = [
       {
         name: "delete_ai_room",
         title: "Delete AI Room",
-        description: "Delete an instructions room, a knowledge room or an AI project with all its files. The deletion is permanent: the room does not go to the trash, and AI rooms cannot be archived. Rooms of other types are refused.",
+        description: "Delete an agent, a skill set or a knowledge base with all its files. The deletion is permanent: the room does not go to the trash, and AI rooms cannot be archived. A deleted skill set or knowledge base is removed from the agents that use it. Rooms of other types are refused.",
         inputSchema: DeleteAiRoomInputJsonSchema,
         annotations: {
           title: "Delete AI Room",
@@ -1386,63 +1386,63 @@ export const regularToolsets = [
         },
       },
       {
-        name: "get_ai_project_sources",
-        title: "Get AI Project Sources",
-        description: "Get the instructions and knowledge rooms linked to an AI project.",
-        inputSchema: GetAiProjectSourcesInputJsonSchema,
-        outputSchema: GetAiProjectSourcesOutputJsonSchema,
+        name: "get_ai_agent_sources",
+        title: "Get AI Agent Sources",
+        description: "Get the skill sets and knowledge bases of an agent.",
+        inputSchema: GetAiAgentSourcesInputJsonSchema,
+        outputSchema: GetAiAgentSourcesOutputJsonSchema,
         annotations: {
-          title: "Get AI Project Sources",
+          title: "Get AI Agent Sources",
           readOnlyHint: true,
           destructiveHint: false,
           openWorldHint: false,
         },
       },
       {
-        name: "link_ai_project_sources",
-        title: "Link AI Project Sources",
-        description: "Link instructions and knowledge rooms to an AI project. Every member of the project gets read access to the linked rooms. A project links up to 20 rooms of each type; rooms already linked are skipped. Linking needs the right to edit the project and each room.",
-        inputSchema: AiProjectSourcesInputJsonSchema,
+        name: "link_ai_agent_sources",
+        title: "Link AI Agent Sources",
+        description: "Add skill sets and knowledge bases to an agent. Every member of the agent gets read access to them. An agent uses up to 20 rooms of each type; rooms already added are skipped. Adding needs the right to edit the agent and each room.",
+        inputSchema: AiAgentSourcesInputJsonSchema,
         annotations: {
-          title: "Link AI Project Sources",
+          title: "Link AI Agent Sources",
           readOnlyHint: false,
           destructiveHint: false,
           openWorldHint: false,
         },
       },
       {
-        name: "unlink_ai_project_sources",
-        title: "Unlink AI Project Sources",
-        description: "Unlink instructions and knowledge rooms from an AI project. The project members who are not members of a room lose access to it. Rooms that are not linked are ignored.",
-        inputSchema: AiProjectSourcesInputJsonSchema,
+        name: "unlink_ai_agent_sources",
+        title: "Unlink AI Agent Sources",
+        description: "Remove skill sets and knowledge bases from an agent. The members of the agent who are not members of a room lose access to it. Rooms that the agent does not use are ignored.",
+        inputSchema: AiAgentSourcesInputJsonSchema,
         annotations: {
-          title: "Unlink AI Project Sources",
+          title: "Unlink AI Agent Sources",
           readOnlyHint: false,
           destructiveHint: true,
           openWorldHint: false,
         },
       },
       {
-        name: "get_ai_project_model",
-        title: "Get AI Project Model",
-        description: "Get the chat model of an AI project. A null profileId means that the project uses the default model of the portal.",
-        inputSchema: GetAiProjectModelInputJsonSchema,
-        outputSchema: GetAiProjectModelOutputJsonSchema,
+        name: "get_ai_agent_model",
+        title: "Get AI Agent Model",
+        description: "Get the chat model of an agent. A null profileId means that the agent uses the default model of the portal.",
+        inputSchema: GetAiAgentModelInputJsonSchema,
+        outputSchema: GetAiAgentModelOutputJsonSchema,
         annotations: {
-          title: "Get AI Project Model",
+          title: "Get AI Agent Model",
           readOnlyHint: true,
           destructiveHint: false,
           openWorldHint: false,
         },
       },
       {
-        name: "set_ai_project_model",
-        title: "Set AI Project Model",
-        description: "Set the chat model of an AI project to a profile from get_ai_profiles. The model can be replaced but not reset to the default model of the portal.",
-        inputSchema: SetAiProjectModelInputJsonSchema,
-        outputSchema: SetAiProjectModelOutputJsonSchema,
+        name: "set_ai_agent_model",
+        title: "Set AI Agent Model",
+        description: "Set the chat model of an agent to a profile from get_ai_profiles. The model can be replaced but not reset to the default model of the portal.",
+        inputSchema: SetAiAgentModelInputJsonSchema,
+        outputSchema: SetAiAgentModelOutputJsonSchema,
         annotations: {
-          title: "Set AI Project Model",
+          title: "Set AI Agent Model",
           readOnlyHint: false,
           destructiveHint: true,
           openWorldHint: false,
@@ -1451,7 +1451,7 @@ export const regularToolsets = [
       {
         name: "get_ai_profiles",
         title: "Get AI Profiles",
-        description: "Get the chat model profiles of the portal that an AI project can use.",
+        description: "Get the chat model profiles of the portal that an agent can use.",
         inputSchema: z.toJSONSchema(z.object({}), {io: "input"}),
         outputSchema: GetAiProfilesOutputJsonSchema,
         annotations: {
@@ -1464,7 +1464,7 @@ export const regularToolsets = [
       {
         name: "get_ai_skills",
         title: "Get AI Skills",
-        description: "Get the skills of an instructions room, or of all instructions rooms linked to an AI project. A skill ID is the ID of its Markdown file, which get_file_info and download_file_as_text accept.",
+        description: "Get the skills of a skill set, or of all skill sets of an agent. A skill ID is the ID of its Markdown file, which get_file_info and download_file_as_text accept.",
         inputSchema: GetAiSkillsInputJsonSchema,
         outputSchema: GetAiSkillsOutputJsonSchema,
         annotations: {
@@ -1477,7 +1477,7 @@ export const regularToolsets = [
       {
         name: "retry_vectorization",
         title: "Retry Vectorization",
-        description: "Vectorize files of a knowledge room again, such as files whose vectorizationStatus is 2 (failed). Only room managers can do it, and only for files whose security.Vectorization is true. Files that are already vectorized or being vectorized are skipped without an error. Check the progress with the vectorizationStatus field of get_file_info.",
+        description: "Vectorize files of a knowledge base again, such as files whose vectorizationStatus is 2 (failed). Only room managers can do it, and only for files whose security.Vectorization is true. Files that are already vectorized or being vectorized are skipped without an error. Check the progress with the vectorizationStatus field of get_file_info.",
         inputSchema: RetryVectorizationInputJsonSchema,
         annotations: {
           title: "Retry Vectorization",
@@ -1566,8 +1566,8 @@ export class Server {
     download_file_as_text: this.handleDownloadFileAsText.bind(this),
     get_ai_config: this.handleGetAiConfig.bind(this),
     get_ai_profiles: this.handleGetAiProfiles.bind(this),
-    get_ai_project_model: this.handleGetAiProjectModel.bind(this),
-    get_ai_project_sources: this.handleGetAiProjectSources.bind(this),
+    get_ai_agent_model: this.handleGetAiAgentModel.bind(this),
+    get_ai_agent_sources: this.handleGetAiAgentSources.bind(this),
     get_ai_rooms_folder: this.handleGetAiRoomsFolder.bind(this),
     get_ai_skills: this.handleGetAiSkills.bind(this),
     get_all_people: this.handleGetAllPeople.bind(this),
@@ -1584,16 +1584,16 @@ export class Server {
     get_room_security_info: this.handleGetRoomSecurityInfo.bind(this),
     get_room_types: this.handleGetRoomTypes.bind(this),
     get_rooms_folder: this.handleGetRoomsFolder.bind(this),
-    link_ai_project_sources: this.handleLinkAiProjectSources.bind(this),
+    link_ai_agent_sources: this.handleLinkAiAgentSources.bind(this),
     move_batch_items: this.handleMoveBatchItems.bind(this),
     prepare_local_upload: this.handlePrepareLocalUpload.bind(this),
     rename_folder: this.handleRenameFolder.bind(this),
     retry_vectorization: this.handleRetryVectorization.bind(this),
     run_builder_script: this.handleRunBuilderScript.bind(this),
-    set_ai_project_model: this.handleSetAiProjectModel.bind(this),
+    set_ai_agent_model: this.handleSetAiAgentModel.bind(this),
     set_form_space_security: this.handleSetFormSpaceSecurity.bind(this),
     set_room_security: this.handleSetRoomSecurity.bind(this),
-    unlink_ai_project_sources: this.handleUnlinkAiProjectSources.bind(this),
+    unlink_ai_agent_sources: this.handleUnlinkAiAgentSources.bind(this),
     update_file: this.handleUpdateFile.bind(this),
     update_form_space: this.handleUpdateFormSpace.bind(this),
     update_room: this.handleUpdateRoom.bind(this),
@@ -2497,7 +2497,7 @@ export class Server {
       sh = KnowledgeRoomInvitationAccessSchema
       break
     case 12:
-      sh = AiProjectInvitationAccessSchema
+      sh = AiAgentInvitationAccessSchema
       break
     default:
       sh = RoomInvitationAccessSchema
@@ -2827,13 +2827,13 @@ export class Server {
       // An overwritten file gets a new version, while a new file starts with
       // the first one. The portal does not overwrite a file that is locked,
       // open in the editor or that the user cannot edit, such as a file in a
-      // knowledge room, and adds a second file with the same name instead.
+      // knowledge base, and adds a second file with the same name instead.
       const up = UploadedFileSchema.safeParse(ud)
       if (up.success && up.data.version === 1) {
         const id = up.data.id === undefined ? "" : ` (file ${String(up.data.id)})`
         rs.content.push({
           type: "text",
-          text: `The portal did not overwrite ${up.data.title ?? pr.data.filename} and added a new file${id} with the same name, so the folder now has two files with this name. The existing file may be locked, open in the editor, or the user may lack the rights to edit it; the files of a knowledge room cannot be edited at all. Delete the new file with delete_file if it is not needed.`,
+          text: `The portal did not overwrite ${up.data.title ?? pr.data.filename} and added a new file${id} with the same name, so the folder now has two files with this name. The existing file may be locked, open in the editor, or the user may lack the rights to edit it; the files of a knowledge base cannot be edited at all. Delete the new file with delete_file if it is not needed.`,
         })
       }
     }
@@ -2861,7 +2861,7 @@ export class Server {
     const cr = await this.client.files.createAiRoom(co, pr.data.filters)
     if (cr.err) {
       return fromAiError("Creating AI room.", cr.err, {
-        403: "The portal refused to create the room. A knowledge room can be created only while vectorization is enabled, and no AI room can be created while AI is turned off; get_ai_config shows both. Accounts of the User and Guest types cannot create AI rooms.",
+        403: "The portal refused to create the room. A knowledge base can be created only while vectorization is enabled, and no AI room can be created while AI is turned off; get_ai_config shows both. Accounts of the User and Guest types cannot create AI rooms.",
       })
     }
 
@@ -2936,7 +2936,7 @@ export class Server {
       const c = p.capabilities ?? 0
 
       // A profile without capabilities predates them and is treated as a chat
-      // model, as the portal does when it sets the model of a project.
+      // model, as the portal does when it sets the model of an agent.
       if (c !== 0 && (c & 0x1) === 0) {
         continue
       }
@@ -2954,15 +2954,15 @@ export class Server {
     return fromObject(o, GetAiProfilesOutputJsonSchema)
   }
 
-  private async handleGetAiProjectModel(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    const pr = GetAiProjectModelInputSchema.safeParse(req.params.arguments)
+  private async handleGetAiAgentModel(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = GetAiAgentModelInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
     const gr = await this.client.files.getAiProjectModel(pr.data.roomId)
     if (gr.err) {
-      return fromAiError("Getting AI project model.", gr.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
+      return fromAiError("Getting AI agent model.", gr.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
     }
 
     const [gd, res] = gr.v
@@ -2977,27 +2977,27 @@ export class Server {
       return fromError(new Error("Parsing response envelope.", {cause: er.error}))
     }
 
-    // The portal omits profileId instead of returning null when the project
+    // The portal omits profileId instead of returning null when the agent
     // uses the default model of the portal, so name the default explicitly.
     const o = {...er.data, response: {...gd, profileId: gd.profileId ?? null}}
 
-    return fromObject(o, GetAiProjectModelOutputJsonSchema)
+    return fromObject(o, GetAiAgentModelOutputJsonSchema)
   }
 
-  private async handleGetAiProjectSources(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    const pr = GetAiProjectSourcesInputSchema.safeParse(req.params.arguments)
+  private async handleGetAiAgentSources(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = GetAiAgentSourcesInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
     const gr = await this.client.files.getAiProjectSources(pr.data.roomId)
     if (gr.err) {
-      return fromAiError("Getting AI project sources.", gr.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
+      return fromAiError("Getting AI agent sources.", gr.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
     }
 
     const [, res] = gr.v
 
-    return await fromResponse(res, GetAiProjectSourcesOutputJsonSchema)
+    return await fromResponse(res, GetAiAgentSourcesOutputJsonSchema)
   }
 
   private async handleGetAiRoomsFolder(req: types.CallToolRequest): Promise<types.CallToolResult> {
@@ -3032,15 +3032,15 @@ export class Server {
     return await fromResponse(res, GetAiSkillsOutputJsonSchema)
   }
 
-  private async handleLinkAiProjectSources(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    const pr = AiProjectSourcesInputSchema.safeParse(req.params.arguments)
+  private async handleLinkAiAgentSources(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = AiAgentSourcesInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
     const lr = await this.client.files.linkAiProjectSources(pr.data.roomId, {roomIds: pr.data.roomIds})
     if (lr.err) {
-      return fromAiError("Linking AI project sources.", lr.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
+      return fromAiError("Linking AI agent sources.", lr.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
     }
 
     return fromString("Rooms linked.")
@@ -3055,7 +3055,7 @@ export class Server {
     const sr = await this.client.ai.startVectorization({files: pr.data.fileIds})
     if (sr.err) {
       return fromAiError("Retrying vectorization.", sr.err, {
-        403: "The user may not vectorize one of the files. Only room managers can, only for files of knowledge rooms that have been queued for vectorization before and whose security.Vectorization is true, and only while vectorization is enabled, which get_ai_config shows.",
+        403: "The user may not vectorize one of the files. Only room managers can, only for files of knowledge bases that have been queued for vectorization before and whose security.Vectorization is true, and only while vectorization is enabled, which get_ai_config shows.",
         404: "One of the files does not exist.",
       })
     }
@@ -3063,15 +3063,15 @@ export class Server {
     return fromString("Vectorization requested. Files that are already vectorized or being vectorized are skipped; check vectorizationStatus with get_file_info.")
   }
 
-  private async handleSetAiProjectModel(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    const pr = SetAiProjectModelInputSchema.safeParse(req.params.arguments)
+  private async handleSetAiAgentModel(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = SetAiAgentModelInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
     const ur = await this.client.files.updateAiProjectModel(pr.data.roomId, {profileId: pr.data.profileId})
     if (ur.err) {
-      return fromAiError("Setting AI project model.", ur.err, {
+      return fromAiError("Setting AI agent model.", ur.err, {
         400: "The profile does not exist or is not a chat model. Pick a profile from get_ai_profiles.",
         403: aiForbiddenHint,
         404: aiNotFoundHint,
@@ -3080,18 +3080,18 @@ export class Server {
 
     const [, res] = ur.v
 
-    return await fromResponse(res, SetAiProjectModelOutputJsonSchema)
+    return await fromResponse(res, SetAiAgentModelOutputJsonSchema)
   }
 
-  private async handleUnlinkAiProjectSources(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    const pr = AiProjectSourcesInputSchema.safeParse(req.params.arguments)
+  private async handleUnlinkAiAgentSources(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = AiAgentSourcesInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
     const ur = await this.client.files.unlinkAiProjectSources(pr.data.roomId, {roomIds: pr.data.roomIds})
     if (ur.err) {
-      return fromAiError("Unlinking AI project sources.", ur.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
+      return fromAiError("Unlinking AI agent sources.", ur.err, {403: aiForbiddenHint, 404: aiNotFoundHint})
     }
 
     return fromString("Rooms unlinked.")
@@ -3342,9 +3342,9 @@ function responseStatus(err: Error): number | undefined {
 }
 
 const aiRoomTypeNames: Partial<Record<number, string>> = {
-  10: "an instructions room",
-  11: "a knowledge room",
-  12: "an AI project",
+  10: "a skill set",
+  11: "a knowledge base",
+  12: "an agent",
 }
 
 function fromError(err: Error): types.CallToolResult {

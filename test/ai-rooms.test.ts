@@ -596,16 +596,16 @@ void test.suite("ai rooms tools", () => {
     assert.deepEqual(lr.v.tools.map((x) => x.name).sort(), [
       "create_ai_room",
       "delete_ai_room",
+      "get_ai_agent_model",
+      "get_ai_agent_sources",
       "get_ai_config",
       "get_ai_profiles",
-      "get_ai_project_model",
-      "get_ai_project_sources",
       "get_ai_rooms_folder",
       "get_ai_skills",
-      "link_ai_project_sources",
+      "link_ai_agent_sources",
       "retry_vectorization",
-      "set_ai_project_model",
-      "unlink_ai_project_sources",
+      "set_ai_agent_model",
+      "unlink_ai_agent_sources",
     ])
   })
 
@@ -674,7 +674,7 @@ void test.suite("ai rooms tools", () => {
     assert.deepEqual(s[0].body, {title: "Docs", roomType: 10})
   })
 
-  void test("explains a refused knowledge room", async(t) => {
+  void test("explains a refused knowledge base", async(t) => {
     const [v] = await callTool(t, [
       {method: "POST", path: "/api/2.0/files/rooms", status: 403},
     ], "create_ai_room", {title: "Docs", roomType: 11, filters: {fields: []}})
@@ -739,9 +739,9 @@ void test.suite("ai rooms tools", () => {
   })
 
   for (const [roomType, name] of [
-    [10, "an instructions room"],
-    [11, "a knowledge room"],
-    [12, "an AI project"],
+    [10, "a skill set"],
+    [11, "a knowledge base"],
+    [12, "an agent"],
   ] as const) {
     void test(`explains that ${name} cannot be archived`, async(t) => {
       const [v, s] = await callTool(t, [
@@ -791,8 +791,8 @@ void test.suite("ai rooms tools", () => {
   })
 
   for (const [tool, method, reply] of [
-    ["link_ai_project_sources", "POST", "Rooms linked."],
-    ["unlink_ai_project_sources", "DELETE", "Rooms unlinked."],
+    ["link_ai_agent_sources", "POST", "Rooms linked."],
+    ["unlink_ai_agent_sources", "DELETE", "Rooms unlinked."],
   ] as const) {
     void test(`${tool} answered with no content`, async(t) => {
       const [v, s] = await callTool(t, [
@@ -805,10 +805,10 @@ void test.suite("ai rooms tools", () => {
     })
   }
 
-  void test("gets ai project sources", async(t) => {
+  void test("gets ai agent sources", async(t) => {
     const [v] = await callTool(t, [
       {method: "GET", path: "/api/2.0/files/rooms/12/sources", status: 200, body: envelope({instructionsRooms: [{id: 10, title: "I", logo}], knowledgeRooms: []})},
-    ], "get_ai_project_sources", {roomId: 12})
+    ], "get_ai_agent_sources", {roomId: 12})
 
     assert.ok(!v.isError, text(v))
   })
@@ -821,38 +821,38 @@ void test.suite("ai rooms tools", () => {
     assert.ok(!v.isError, text(v))
   })
 
-  void test("gets an ai project model that is not set", async(t) => {
+  void test("gets an ai agent model that is not set", async(t) => {
     const [v] = await callTool(t, [
       {method: "GET", path: "/api/2.0/files/rooms/12/model", status: 200, body: envelope({})},
-    ], "get_ai_project_model", {roomId: 12})
+    ], "get_ai_agent_model", {roomId: 12})
 
     assert.ok(!v.isError, text(v))
     assert.deepEqual(v.structuredContent, {...(envelope({}) as object), response: {profileId: null}})
     assert.deepEqual(JSON.parse(text(v)), v.structuredContent)
   })
 
-  void test("gets an ai project model that is set", async(t) => {
+  void test("gets an ai agent model that is set", async(t) => {
     const [v] = await callTool(t, [
       {method: "GET", path: "/api/2.0/files/rooms/12/model", status: 200, body: envelope({profileId})},
-    ], "get_ai_project_model", {roomId: 12})
+    ], "get_ai_agent_model", {roomId: 12})
 
     assert.ok(!v.isError, text(v))
     assert.deepEqual(v.structuredContent, envelope({profileId}))
   })
 
-  void test("sets an ai project model", async(t) => {
+  void test("sets an ai agent model", async(t) => {
     const [v, s] = await callTool(t, [
       {method: "PUT", path: "/api/2.0/files/rooms/12/model", status: 200, body: envelope({profileId})},
-    ], "set_ai_project_model", {roomId: 12, profileId})
+    ], "set_ai_agent_model", {roomId: 12, profileId})
 
     assert.ok(!v.isError, text(v))
     assert.deepEqual(s[0].body, {profileId})
   })
 
-  void test("explains a refused ai project model", async(t) => {
+  void test("explains a refused ai agent model", async(t) => {
     const [v] = await callTool(t, [
       {method: "PUT", path: "/api/2.0/files/rooms/12/model", status: 400},
-    ], "set_ai_project_model", {roomId: 12, profileId})
+    ], "set_ai_agent_model", {roomId: 12, profileId})
 
     assert.ok(v.isError)
     assert.match(text(v), /not a chat model/)

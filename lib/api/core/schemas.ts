@@ -306,9 +306,9 @@ export const RoomTypeSchema = z.union([
  * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Core/ApiModels/RequestDto/CreateRoomRequestDto.cs/#L39 | ONLYOFFICE Apps Reference}
  */
 export const AiRoomTypeSchema = z.union([
-  z.literal(10).describe("Instructions room. Holds skills, Markdown files with name and description in the frontmatter, that AI projects use."),
-  z.literal(11).describe("Knowledge room. Holds files that are vectorized for retrieval by AI projects."),
-  z.literal(12).describe("AI project. Links instructions and knowledge rooms, sets the chat model and is shared with the team."),
+  z.literal(10).describe("Skill set (Instructions room). Holds skills, Markdown files with name and description in the frontmatter, that agents use."),
+  z.literal(11).describe("Knowledge base (Knowledge room). Holds files that are vectorized for retrieval by agents."),
+  z.literal(12).describe("Agent (AI project). Brings skill sets, knowledge bases and a chat model together and is shared with the team."),
 ])
 
 /**
@@ -319,7 +319,7 @@ export const AiRoomTypeSchema = z.union([
  */
 export const AnyRoomTypeSchema = z.union([
   ...RoomTypeSchema.options,
-  z.literal(9).describe("AI agent. The legacy AI room replaced by the AI project."),
+  z.literal(9).describe("Legacy AI agent. The AI room of ONLYOFFICE Apps 4.0, which the portal converts into an agent (AI project)."),
   ...AiRoomTypeSchema.options,
 ])
 
@@ -413,16 +413,16 @@ export const FolderType = z.union([
   z.literal(28).describe("Form filling folder in progress"),
   z.literal(29).describe("Virtual Data Room"),
   z.literal(30).describe("Room templates folder"),
-  z.literal(31).describe("AI agent"),
-  z.literal(32).describe("AI agent knowledge folder"),
-  z.literal(33).describe("AI agent chat outputs folder"),
-  z.literal(34).describe("AI agents"),
+  z.literal(31).describe("Legacy AI agent"),
+  z.literal(32).describe("Legacy AI agent knowledge folder"),
+  z.literal(33).describe("Legacy AI agent chat outputs folder"),
+  z.literal(34).describe("Legacy AI agents"),
   z.literal(35).describe("Default templates folder"),
   z.literal(36).describe("Forms folder"),
   z.literal(37).describe("AI folder"),
-  z.literal(38).describe("Instructions room"),
-  z.literal(39).describe("Knowledge room"),
-  z.literal(40).describe("AI project"),
+  z.literal(38).describe("Skill set (Instructions room)"),
+  z.literal(39).describe("Knowledge base (Knowledge room)"),
+  z.literal(40).describe("Agent (AI project)"),
   z.literal(41).describe("AI rooms"),
 ])
 
@@ -566,7 +566,7 @@ export const FileDtoSchema = FileEntryDtoSchema.extend({
   comment: z.string().optional().describe("The comment to the file."),
   encrypted: z.boolean().optional().describe("Specifies if the file is encrypted or not."),
   locked: z.boolean().optional().describe("Specifies if the file is locked or not."),
-  vectorizationStatus: zod.unionToEnum(VectorizationStatusSchema, "The vectorization status of a file in a knowledge room. It is null when the file has not been queued for vectorization.").nullable().optional(),
+  vectorizationStatus: zod.unionToEnum(VectorizationStatusSchema, "The vectorization status of a file in a knowledge base. It is null when the file has not been queued for vectorization.").nullable().optional(),
 })
 
 // /**
@@ -601,7 +601,7 @@ export const FileDtoFieldSchema = z.union([
   // z.literal("thumbnailUrl").describe("The thumbnail URL of the file."),
   // z.literal("thumbnailStatus").describe("The current thumbnail status of the file."),
   z.literal("locked").describe("Specifies if the file is locked or not."),
-  z.literal("vectorizationStatus").describe("The vectorization status of a file in a knowledge room."),
+  z.literal("vectorizationStatus").describe("The vectorization status of a file in a knowledge base."),
   // z.literal("lockedBy").describe("The user ID of the person who locked the file."),
   // z.literal("hasDraft").describe("Specifies if the file has a draft or not."),
   // z.literal("formFillingStatus").describe("The status of the form filling process."),
@@ -838,8 +838,8 @@ export const AiProjectSourceDtoSchema = z.looseObject({
  * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Server/ApiModels/ResponseDto/AiProjectSourcesDto.cs/#L39 | ONLYOFFICE Apps Reference}
  */
 export const AiProjectSourcesDtoSchema = z.looseObject({
-  instructionsRooms: z.array(AiProjectSourceDtoSchema).optional().describe("The instructions rooms linked to the AI project."),
-  knowledgeRooms: z.array(AiProjectSourceDtoSchema).optional().describe("The knowledge rooms linked to the AI project."),
+  instructionsRooms: z.array(AiProjectSourceDtoSchema).optional().describe("The skill sets of the agent."),
+  knowledgeRooms: z.array(AiProjectSourceDtoSchema).optional().describe("The knowledge bases of the agent."),
 })
 
 /**
@@ -855,24 +855,24 @@ export const AiSkillDtoSchema = z.looseObject({
  * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Server/ApiModels/ResponseDto/AiSkillsDto.cs/#L51 | ONLYOFFICE Apps Reference}
  */
 export const AiSkillsRoomDtoSchema = z.looseObject({
-  id: z.number().optional().describe("The instructions room ID."),
-  title: z.string().optional().describe("The instructions room title."),
-  logo: LogoDtoSchema.optional().describe("The instructions room logo."),
-  skills: z.array(AiSkillDtoSchema).optional().describe("The skills of the instructions room."),
+  id: z.number().optional().describe("The skill set ID."),
+  title: z.string().optional().describe("The skill set title."),
+  logo: LogoDtoSchema.optional().describe("The skill set logo."),
+  skills: z.array(AiSkillDtoSchema).optional().describe("The skills of the skill set."),
 })
 
 /**
  * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Server/ApiModels/ResponseDto/AiSkillsDto.cs/#L39 | ONLYOFFICE Apps Reference}
  */
 export const AiSkillsDtoSchema = z.looseObject({
-  rooms: z.array(AiSkillsRoomDtoSchema).optional().describe("The instructions rooms with their skills."),
+  rooms: z.array(AiSkillsRoomDtoSchema).optional().describe("The skill sets with their skills."),
 })
 
 /**
  * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Server/ApiModels/ResponseDto/AiProjectModelDto.cs/#L39 | ONLYOFFICE Apps Reference}
  */
 export const AiProjectModelDtoSchema = z.looseObject({
-  profileId: z.string().nullable().optional().describe("The ID of the model profile of the AI project chat. It is null or missing when the project uses the default model of the portal."),
+  profileId: z.string().nullable().optional().describe("The ID of the model profile of the agent chat. It is null or missing when the agent uses the default model of the portal."),
 })
 
 /**
@@ -909,7 +909,7 @@ export const AiProfileSchema = z.looseObject({
 export const AiSettingsDtoSchema = z.looseObject({
   aiReady: z.boolean().optional().describe("Specifies if AI is enabled and configured on the portal."),
   systemAiEnabled: z.boolean().optional().describe("Specifies if the AI provided by the portal is enabled."),
-  vectorizationEnabled: z.boolean().optional().describe("Specifies if vectorization is enabled. Knowledge rooms can be created and filled only while it is enabled."),
+  vectorizationEnabled: z.boolean().optional().describe("Specifies if vectorization is enabled. Knowledge bases can be created and filled only while it is enabled."),
   vectorizationNeedReset: z.boolean().optional().describe("Specifies if the vectorization settings must be reset."),
   embeddingModel: z.string().optional().describe("The embedding model used for vectorization."),
 })

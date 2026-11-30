@@ -25,16 +25,17 @@ Changelog] format and adhering to [Semantic Versioning].
   `run_builder_script` scripts are written against, reading the reference from
   api.onlyoffice.com and caching it in memory ([8f42745]).
 - Add the `vectorizationStatus` field to the files returned by `get_file_info`
-  and the folder listing tools. It reports whether a file in a knowledge room
+  and the folder listing tools. It reports whether a file in a knowledge base
   is being vectorized (`0`), vectorized (`1`) or failed to vectorize (`2`)
   ([41bf399]).
-- Add the `ai_rooms` toolset for the AI rooms of ONLYOFFICE Apps 4.1:
+- Add the `ai_rooms` toolset for the AI rooms of ONLYOFFICE Apps 4.1, which
+  the portal shows in the AI Chat section:
   `get_ai_config`, `get_ai_rooms_folder`, `create_ai_room`, `delete_ai_room`,
-  `get_ai_project_sources`, `link_ai_project_sources`,
-  `unlink_ai_project_sources`, `get_ai_project_model`, `set_ai_project_model`,
+  `get_ai_agent_sources`, `link_ai_agent_sources`,
+  `unlink_ai_agent_sources`, `get_ai_agent_model`, `set_ai_agent_model`,
   `get_ai_profiles`, `get_ai_skills` and `retry_vectorization`. They create
-  instructions rooms, knowledge rooms and AI projects, link the rooms to a
-  project, set its chat model and list its skills. `delete_ai_room` deletes
+  skill sets, knowledge bases and agents, add the skill sets and knowledge
+  bases to an agent, set its chat model and list its skills. `delete_ai_room` deletes
   only AI rooms, since a room deletion is permanent and AI rooms cannot be
   archived. When the AI service reports only the status of an error, the tools
   explain what it means ([7d7f7b6]). `retry_vectorization` says that the files
@@ -43,18 +44,24 @@ Changelog] format and adhering to [Semantic Versioning].
   `create_ai_room` match the statuses the portal returns: a file that has
   never been queued for vectorization is refused with 403, not 404, and
   accounts of both the User and Guest types cannot create AI rooms ([23a7cd6]).
+- Name the AI rooms as the AI Chat section of ONLYOFFICE Apps 4.1 does in the
+  tool descriptions and the documentation: skill sets (Instructions rooms),
+  knowledge bases (Knowledge rooms) and agents (AI projects), with their
+  Agent manager role. Warn in `set_room_security` that a user removed from an
+  agent loses their chats with it, and in `delete_ai_room` that a deleted
+  skill set or knowledge base is removed from the agents that use it.
 - Add the `overwrite` parameter to the `upload_file` tool. It saves the content
   as a new version of the file with the same name, keeping its ID, so that a
   skill can be changed. When the portal adds a second file with the same name
   instead, because the file is locked, open in the editor or the user cannot
-  edit it, such as a file in a knowledge room, the tool says so ([f24155e]).
+  edit it, such as a file in a knowledge base, the tool says so ([f24155e]).
   The tool finds out whether the folder has a file with this name through
   `POST api/2.0/files/{folderId}/upload/check` before the upload, matching
   the name the way the portal does, and tells an overwrite by the version of
   the uploaded file. It no longer warns when the portal stores the file under
   a name in another case or with the characters a title cannot hold replaced
   ([c9379bc]).
-- Add the "Set up an AI project" tutorial, the AI rooms terms to the glossary,
+- Add the "Set up an AI agent" tutorial, the AI rooms terms to the glossary,
   a troubleshooting entry for refused AI room tools, and mention AI rooms in
   the README and the plugin description ([e37a4e6]).
 - Add the `prepare_local_upload` and `upload_local_file` tools to the `files`
@@ -94,7 +101,7 @@ Changelog] format and adhering to [Semantic Versioning].
   and `get_room_types` tools and from the `type` filter of `get_rooms_folder`.
   Use the `forms` toolset for form spaces instead. If `DOCSPACE_TOOLSETS` lists
   toolsets explicitly, add `forms` to it ([3616a06]).
-- List the access levels of instructions rooms, knowledge rooms and AI projects
+- List the access levels of skill sets, knowledge bases and agents
   in `get_room_access_levels`, and mention in the `archive_room` description
   that AI rooms cannot be archived ([7d7f7b6]).
 - Explain in the `archive_room` error that AI rooms cannot be archived when
@@ -108,7 +115,7 @@ Changelog] format and adhering to [Semantic Versioning].
 - Refuse an empty title in `create_ai_room` before calling the portal, and
   trim the spaces around the title. The input schema now declares a minimum
   length, so clients can check the title too ([acc7caa]).
-- Return `profileId: null` in `get_ai_project_model` when the project uses the
+- Return `profileId: null` in `get_ai_agent_model` when the agent uses the
   default model of the portal. The portal omits the field instead, so the
   tool returned an empty object ([bafe81f]).
 - Refer to the "My documents" section as "Files" in the `get_my_folder` tool
@@ -147,8 +154,8 @@ Changelog] format and adhering to [Semantic Versioning].
   A request signal that had already aborted was not passed on, so the call
   still reached the portal, and `run_builder_script` could start a script that
   nobody waited for ([5daa233]).
-- Accept the AI room types (instructions room 10, knowledge room 11, AI
-  project 12 and the legacy AI agent 9) and the folder types 31–41 in the
+- Accept the AI room types (skill set 10, knowledge base 11, agent 12 and
+  the legacy AI agent 9) and the folder types 31–41 in the
   responses of the existing tools. `get_room_info`, `update_room` and the other
   tools that return a room failed to parse the response for an AI room
   ([b7d8883]).
@@ -160,7 +167,7 @@ Changelog] format and adhering to [Semantic Versioning].
 - Report why each file operation is unresolved in the tools that wait for
   one, such as `copy_batch_items`, `move_batch_items` and `delete_ai_room`:
   the error message that the portal sets on the operation, such as a file
-  that an instructions room refuses, or that the operation did not finish in
+  that a skill set refuses, or that the operation did not finish in
   time and may still be running. Only the number of unresolved operations
   was reported ([5aab993]).
 - Wait for a file operation to finish even after the portal reports an error

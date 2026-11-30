@@ -69,7 +69,7 @@ Changelog] format and adhering to [Semantic Versioning].
   the levels available in the room and their descriptions, since they depend
   on the room type ([b4836b9]).
 - Name the room manager access level "Room manager" instead of "Room manager
-  (Paid)" in the tool schemas.
+  (Paid)" in the tool schemas ([f385096]).
 
 ### Fixed
 
@@ -509,6 +509,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[f385096]: https://github.com/onlyoffice/docspace-mcp/commit/f3850965931c9e0d6df6b14aa48ef3bc310ede32/
 [b4836b9]: https://github.com/onlyoffice/docspace-mcp/commit/b4836b9335a4fa5cd65532c47a3e2931c5f0c584/
 [03e75ee]: https://github.com/onlyoffice/docspace-mcp/commit/03e75ee41bb831d3f164979cfd847f858caac999/
 [e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/

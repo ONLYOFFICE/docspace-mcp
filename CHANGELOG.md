@@ -67,7 +67,7 @@ Changelog] format and adhering to [Semantic Versioning].
 - List only the names of the access levels in the `access` parameter of the
   `set_room_security` tool and refer to the `get_room_access_levels` tool for
   the levels available in the room and their descriptions, since they depend
-  on the room type.
+  on the room type ([b4836b9]).
 
 ### Fixed
 
@@ -507,6 +507,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[b4836b9]: https://github.com/onlyoffice/docspace-mcp/commit/b4836b9335a4fa5cd65532c47a3e2931c5f0c584/
 [03e75ee]: https://github.com/onlyoffice/docspace-mcp/commit/03e75ee41bb831d3f164979cfd847f858caac999/
 [e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/
 [84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/

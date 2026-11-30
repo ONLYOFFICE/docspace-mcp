@@ -121,6 +121,9 @@ Changelog] format and adhering to [Semantic Versioning].
   templates could not be listed. The filter now describes each search area.
   The `searchArea` filter of `get_folder_content` accepts the same values, and
   also `Forms` and `FormTemplates` ([84df380]).
+- Accept a repeated `initialize` request on the same connection instead of
+  rejecting it with "Client capabilities are locked", which broke clients that
+  retry the handshake, such as the ONLYOFFICE AI plugin started through `npx`.
 
 ## [3.4.1] - 2026-11-19
 

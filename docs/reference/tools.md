@@ -10,13 +10,12 @@ ONLYOFFICE Apps functionality into manageable categories.
 
 <!--generate toolsets-start-->
 
-| #   | Toolset Name | Toolset Description                                                                                                                                        |
-| --- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 1   | `files`      | Operations for working with files.                                                                                                                         |
-| 2   | `folders`    | Operations for working with folders, including the 'Files' section (formerly 'My Documents').                                                              |
-| 3   | `forms`      | Operations for working with form spaces of the Forms app (formerly Form Filling rooms), where people fill out PDF forms and their responses are collected. |
-| 4   | `people`     | Operations for working with users.                                                                                                                         |
-| 5   | `rooms`      | Operations for working with rooms of the Rooms app.                                                                                                        |
+| #   | Toolset Name | Toolset Description                                                                           |
+| --- | ------------ | --------------------------------------------------------------------------------------------- |
+| 1   | `files`      | Operations for working with files.                                                            |
+| 2   | `folders`    | Operations for working with folders, including the 'Files' section (formerly 'My Documents'). |
+| 3   | `people`     | Operations for working with users.                                                            |
+| 4   | `rooms`      | Operations for working with rooms.                                                            |
 
 <!--generate toolsets-end-->
 
@@ -56,36 +55,25 @@ ONLYOFFICE Apps operation.
 | 16  | `get_my_folder`      | Get the 'Files' folder (formerly 'My Documents'). |
 | 17  | `rename_folder`      | Rename a folder.                                  |
 
-### Forms toolset
-
-| #   | Tool Name                      | Tool Description                                                                                                                                             |
-| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 18  | `create_form_space`            | Create a form space in the Forms app.                                                                                                                        |
-| 19  | `get_form_space_info`          | Get form space information.                                                                                                                                  |
-| 20  | `get_form_space_security_info` | Get a list of users with their access levels to a form space.                                                                                                |
-| 21  | `get_forms_folder`             | Get the form spaces or the form space templates of the Forms app.                                                                                            |
-| 22  | `set_form_space_security`      | Invite or remove users from a form space.                                                                                                                    |
-| 23  | `update_form_space`            | Rename a form space or change whether it collects the results of filled forms into an XLSX spreadsheet. Use set_form_space_security to change access rights. |
-
 ### People toolset
 
 | #   | Tool Name        | Tool Description |
 | --- | ---------------- | ---------------- |
-| 24  | `get_all_people` | Get all people.  |
+| 18  | `get_all_people` | Get all people.  |
 
 ### Rooms toolset
 
 | #   | Tool Name                | Tool Description                                                                                                                                         |
 | --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 25  | `archive_room`           | Archive a room.                                                                                                                                          |
-| 26  | `create_room`            | Create a room.                                                                                                                                           |
-| 27  | `get_room_access_levels` | Get a list of available room invitation access levels.                                                                                                   |
-| 28  | `get_room_info`          | Get room information.                                                                                                                                    |
-| 29  | `get_room_security_info` | Get a list of users with their access levels to a room.                                                                                                  |
-| 30  | `get_room_types`         | Get a list of available room types.                                                                                                                      |
-| 31  | `get_rooms_folder`       | Get the 'Rooms' folder.                                                                                                                                  |
-| 32  | `set_room_security`      | Invite or remove users from a room.                                                                                                                      |
-| 33  | `update_room`            | Rename a room by setting a new title. Only the title can be changed; use set_room_security to change access rights and archive_room to archive the room. |
+| 19  | `archive_room`           | Archive a room.                                                                                                                                          |
+| 20  | `create_room`            | Create a room.                                                                                                                                           |
+| 21  | `get_room_access_levels` | Get a list of available room invitation access levels.                                                                                                   |
+| 22  | `get_room_info`          | Get room information.                                                                                                                                    |
+| 23  | `get_room_security_info` | Get a list of users with their access levels to a room.                                                                                                  |
+| 24  | `get_room_types`         | Get a list of available room types.                                                                                                                      |
+| 25  | `get_rooms_folder`       | Get the 'Rooms' folder.                                                                                                                                  |
+| 26  | `set_room_security`      | Invite or remove users from a room.                                                                                                                      |
+| 27  | `update_room`            | Rename a room by setting a new title. Only the title can be changed; use set_room_security to change access rights and archive_room to archive the room. |
 
 <!--generate tools-end-->
 

@@ -49,7 +49,7 @@ const RoomAccessLevels = {
   5: "Reviewer",
   6: "Commenter",
   7: "Form filler",
-  9: "Room manager (Paid)",
+  9: "Room manager",
   10: "Editor",
   11: "Content creator",
 } as const

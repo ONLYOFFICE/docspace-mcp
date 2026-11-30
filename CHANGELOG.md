@@ -68,6 +68,8 @@ Changelog] format and adhering to [Semantic Versioning].
   `set_room_security` tool and refer to the `get_room_access_levels` tool for
   the levels available in the room and their descriptions, since they depend
   on the room type ([b4836b9]).
+- Name the room manager access level "Room manager" instead of "Room manager
+  (Paid)" in the tool schemas.
 
 ### Fixed
 

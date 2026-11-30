@@ -10,12 +10,12 @@ ONLYOFFICE Apps functionality into manageable categories.
 
 <!--generate toolsets-start-->
 
-| #   | Toolset Name | Toolset Description                                                                           |
-| --- | ------------ | --------------------------------------------------------------------------------------------- |
-| 1   | `files`      | Operations for working with files.                                                            |
-| 2   | `folders`    | Operations for working with folders, including the 'Files' section (formerly 'My Documents'). |
-| 3   | `people`     | Operations for working with users.                                                            |
-| 4   | `rooms`      | Operations for working with rooms.                                                            |
+| #   | Toolset Name | Toolset Description                                                                                                                                                                      |
+| --- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | `files`      | Operations for working with files.                                                                                                                                                       |
+| 2   | `folders`    | Operations for working with folders, including the 'Files' section (formerly 'My Documents').                                                                                            |
+| 3   | `people`     | Operations for working with users.                                                                                                                                                       |
+| 4   | `rooms`      | Operations for working with rooms, including form spaces of the Forms app (formerly Form Filling rooms, room type 1), where people fill out PDF forms and their responses are collected. |
 
 <!--generate toolsets-end-->
 
@@ -63,17 +63,17 @@ ONLYOFFICE Apps operation.
 
 ### Rooms toolset
 
-| #   | Tool Name                | Tool Description                                                                                                                                         |
-| --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 19  | `archive_room`           | Archive a room.                                                                                                                                          |
-| 20  | `create_room`            | Create a room.                                                                                                                                           |
-| 21  | `get_room_access_levels` | Get a list of available room invitation access levels.                                                                                                   |
-| 22  | `get_room_info`          | Get room information.                                                                                                                                    |
-| 23  | `get_room_security_info` | Get a list of users with their access levels to a room.                                                                                                  |
-| 24  | `get_room_types`         | Get a list of available room types.                                                                                                                      |
-| 25  | `get_rooms_folder`       | Get the 'Rooms' folder.                                                                                                                                  |
-| 26  | `set_room_security`      | Invite or remove users from a room.                                                                                                                      |
-| 27  | `update_room`            | Rename a room by setting a new title. Only the title can be changed; use set_room_security to change access rights and archive_room to archive the room. |
+| #   | Tool Name                | Tool Description                                                                                                                                                                                                        |
+| --- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 19  | `archive_room`           | Archive a room.                                                                                                                                                                                                         |
+| 20  | `create_room`            | Create a room. To create a form space of the Forms app, set roomType to 1.                                                                                                                                              |
+| 21  | `get_room_access_levels` | Get a list of available room invitation access levels.                                                                                                                                                                  |
+| 22  | `get_room_info`          | Get room information.                                                                                                                                                                                                   |
+| 23  | `get_room_security_info` | Get a list of users with their access levels to a room.                                                                                                                                                                 |
+| 24  | `get_room_types`         | Get a list of available room types.                                                                                                                                                                                     |
+| 25  | `get_rooms_folder`       | Get the 'Rooms' folder. Form spaces of the Forms app are listed only with searchArea set to Forms.                                                                                                                      |
+| 26  | `set_room_security`      | Invite or remove users from a room.                                                                                                                                                                                     |
+| 27  | `update_room`            | Rename a room by setting a new title, or change whether a form space collects the results of filled forms into an XLSX spreadsheet. Use set_room_security to change access rights and archive_room to archive the room. |
 
 <!--generate tools-end-->
 

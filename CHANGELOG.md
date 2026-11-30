@@ -42,6 +42,16 @@ Changelog] format and adhering to [Semantic Versioning].
   when a host directory is mounted as the uploads directory and its host path
   is passed in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
   `prepare_local_upload` returns the file paths ([6b23e2e]).
+- Support form spaces of the Forms app, called Form Filling rooms before
+  ONLYOFFICE Apps 4.0, in the `rooms` toolset. Since 4.0 the portal lists them
+  only in the Forms app, so `get_rooms_folder` did not find them by default,
+  even a form space the assistant had just created. `get_rooms_folder` now
+  accepts the `Forms` and `FormTemplates` search areas. `create_room` and
+  `update_room` take the `saveFormAsXLSX` option, which sets whether a form
+  space collects the results of filled forms into an XLSX spreadsheet. The
+  descriptions of the room type and of the form space access levels follow
+  the Forms app. In other rooms, Form filler is described as viewing, form
+  filling, reviewing and commenting, as in the ONLYOFFICE Apps client.
 
 ### Changed
 

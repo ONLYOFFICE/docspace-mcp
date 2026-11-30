@@ -63,10 +63,16 @@ const DefaultRoomAccessDescriptions: Record<RoomAccessLevel, string> = {
   2: "File viewing.",
   5: "Operations with existing files: viewing, reviewing, commenting.",
   6: "Operations with existing files: viewing, commenting.",
-  7: "Form fillers can fill out forms and view only their completed/started forms within the Complete and In Process folders.",
+  7: "Operations with existing files: viewing, form filling, reviewing, commenting.",
   9: "Room managers can manage the assigned rooms, invite new users and assign roles below their level.",
   10: "Operations with existing files: viewing, editing, form filling, reviewing, commenting.",
   11: "Content creators can create and edit files in the room, but can't manage users, or access settings.",
+}
+
+const FormFillingRoomAccessDescriptions: RoomAccessDescriptions = {
+  7: "Form fillers can fill out forms and view only their completed/started forms within the Complete and In Process folders.",
+  9: "Room admins can create and manage rooms, invite new users and assign roles of room admin or lower. Room admins can upload forms to the space and have full access to the Complete and In Process folders.",
+  11: "Users can upload forms to the space and have full access to the Complete and In Process folders.",
 }
 
 type RoomAccessLiterals = [z.ZodLiteral<RoomAccessLevel>, z.ZodLiteral<RoomAccessLevel>, ...z.ZodLiteral<RoomAccessLevel>[]]
@@ -82,7 +88,7 @@ function roomInvitationAccessSchema(a: RoomAccessLevel[], d: RoomAccessDescripti
 
 const RoomInvitationAccessSchema = roomInvitationAccessSchema([0, 2, 5, 6, 7, 9, 10, 11])
 
-const FormFillingRoomInvitationAccessSchema = roomInvitationAccessSchema([7, 9, 11])
+const FormFillingRoomInvitationAccessSchema = roomInvitationAccessSchema([7, 9, 11], FormFillingRoomAccessDescriptions)
 
 const CollaborationRoomInvitationAccessSchema = roomInvitationAccessSchema([2, 9, 10, 11])
 
@@ -98,6 +104,8 @@ const RoomsSearchAreaSchema = z.union([
   z.literal("Any").describe("All rooms in use and archived, including form spaces and AI agents."),
   z.literal("RecentByLinks").describe("The rooms recently opened by links."),
   z.literal("Templates").describe("The room templates."),
+  z.literal("Forms").describe("The form spaces of the Forms app (room type 1). They are not listed in Active."),
+  z.literal("FormTemplates").describe("The form space templates."),
 ])
 
 const GetRoomsFolderFiltersSchema = core.GetRoomsFolderFiltersSchema.extend({
@@ -150,6 +158,7 @@ const CreateFolderOutputJsonSchema = z.toJSONSchema(CreateFolderOutputSchema)
 const CreateRoomInputSchema = z.object({
   title: z.string().describe("The title of the room to create."),
   roomType: unionToEnum(core.RoomTypeSchema, "The type of the room to create.").optional().default(6),
+  saveFormAsXLSX: z.boolean().optional().describe("Form spaces (room type 1) only. Whether to also collect the results of filled forms into an XLSX spreadsheet in the form space. Defaults to true."),
   filters: core.CreateRoomFiltersSchema.describe("The filters to apply to the room creation."),
 })
 
@@ -480,6 +489,7 @@ const UpdateFileOutputJsonSchema = z.toJSONSchema(UpdateFileOutputSchema)
 const UpdateRoomInputSchema = z.object({
   roomId: z.number().describe("The ID of the room to update."),
   title: z.string().optional().describe("The new title of the room to set."),
+  saveFormAsXLSX: z.boolean().optional().describe("Form spaces (room type 1) only. Whether to also collect the results of filled forms into an XLSX spreadsheet in the form space."),
   filters: core.UpdateRoomFiltersSchema.describe("The filters to apply to the room update."),
 })
 
@@ -811,12 +821,12 @@ export const regularToolsets = [
   },
   {
     name: "rooms",
-    description: "Operations for working with rooms.",
+    description: "Operations for working with rooms, including form spaces of the Forms app (formerly Form Filling rooms, room type 1), where people fill out PDF forms and their responses are collected.",
     tools: [
       {
         name: "create_room",
         title: "Create Room",
-        description: "Create a room.",
+        description: "Create a room. To create a form space of the Forms app, set roomType to 1.",
         inputSchema: CreateRoomInputJsonSchema,
         outputSchema: CreateRoomOutputJsonSchema,
         annotations: {
@@ -842,7 +852,7 @@ export const regularToolsets = [
       {
         name: "update_room",
         title: "Update Room",
-        description: "Rename a room by setting a new title. Only the title can be changed; use set_room_security to change access rights and archive_room to archive the room.",
+        description: "Rename a room by setting a new title, or change whether a form space collects the results of filled forms into an XLSX spreadsheet. Use set_room_security to change access rights and archive_room to archive the room.",
         inputSchema: UpdateRoomInputJsonSchema,
         outputSchema: UpdateRoomOutputJsonSchema,
         annotations: {
@@ -893,7 +903,7 @@ export const regularToolsets = [
       {
         name: "get_rooms_folder",
         title: "Get Rooms Folder",
-        description: "Get the 'Rooms' folder.",
+        description: "Get the 'Rooms' folder. Form spaces of the Forms app are listed only with searchArea set to Forms.",
         inputSchema: GetRoomsFolderInputJsonSchema,
         outputSchema: GetRoomsFolderOutputJsonSchema,
         annotations: {
@@ -1360,6 +1370,7 @@ export class Server {
     const co: core.CreateRoomOptions = {
       title: pr.data.title,
       roomType: pr.data.roomType,
+      saveFormAsXLSX: pr.data.saveFormAsXLSX,
     }
 
     const cr = await this.client.files.createRoom(co, pr.data.filters)
@@ -1996,6 +2007,7 @@ export class Server {
 
     const uo: core.UpdateRoomOptions = {
       title: pr.data.title,
+      saveFormAsXLSX: pr.data.saveFormAsXLSX,
     }
 
     const ur = await this.client.files.updateRoom(pr.data.roomId, uo, pr.data.filters)

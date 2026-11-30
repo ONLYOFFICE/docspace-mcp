@@ -42,6 +42,17 @@ Changelog] format and adhering to [Semantic Versioning].
   when a host directory is mounted as the uploads directory and its host path
   is passed in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
   `prepare_local_upload` returns the file paths ([6b23e2e]).
+- Support form spaces of the Forms app, called Form Filling rooms before
+  ONLYOFFICE Apps 4.0, in the `rooms` toolset. Since 4.0 the portal lists them
+  only in the Forms app, so `get_rooms_folder` did not find them by default,
+  even a form space the assistant had just created. `get_rooms_folder` now
+  accepts the `Forms` and `FormTemplates` search areas. `create_room` and
+  `update_room` take the `saveFormAsXLSX` option, which sets whether a form
+  space collects the results of filled forms into an XLSX spreadsheet. The
+  descriptions of the room type and of the form space access levels follow
+  the Forms app. In other rooms, Form filler is described as viewing, form
+  filling, reviewing and commenting, as in the ONLYOFFICE Apps client
+  ([803c1a4]).
 
 ### Changed
 
@@ -509,6 +520,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[803c1a4]: https://github.com/onlyoffice/docspace-mcp/commit/803c1a4149f6ac4a935f3c236efbfacbdaded2af/
 [f385096]: https://github.com/onlyoffice/docspace-mcp/commit/f3850965931c9e0d6df6b14aa48ef3bc310ede32/
 [b4836b9]: https://github.com/onlyoffice/docspace-mcp/commit/b4836b9335a4fa5cd65532c47a3e2931c5f0c584/
 [03e75ee]: https://github.com/onlyoffice/docspace-mcp/commit/03e75ee41bb831d3f164979cfd847f858caac999/

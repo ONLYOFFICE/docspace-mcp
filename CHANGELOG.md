@@ -50,13 +50,14 @@ Changelog] format and adhering to [Semantic Versioning].
   agents a change or a deletion of the room affects. Add the
   `linkedProjectsCount` field to the rooms returned by the room tools, which
   counts the agents that use a skill set or a knowledge base, including the
-  ones the user may not read.
+  ones the user may not read ([3e872dc]).
 - Name the AI rooms as the AI Chat section of ONLYOFFICE Apps 4.1 does in the
   tool descriptions and the documentation: skill sets (Instructions rooms),
   knowledge bases (Knowledge rooms) and agents (AI projects), with their
   Agent manager role. Warn in `set_room_security` that a user removed from an
   agent loses their chats with it, and in `delete_ai_room` that a deleted
-  skill set or knowledge base is removed from the agents that use it.
+  skill set or knowledge base is removed from the agents that use it
+  ([b0ac900]).
 - Add the `overwrite` parameter to the `upload_file` tool. It saves the content
   as a new version of the file with the same name, keeping its ID, so that a
   skill can be changed. When the portal adds a second file with the same name
@@ -605,6 +606,8 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[3e872dc]: https://github.com/onlyoffice/docspace-mcp/commit/3e872dcdee3a2c5185c11d90d895028f38848470/
+[b0ac900]: https://github.com/onlyoffice/docspace-mcp/commit/b0ac900c60110116483452d79de0192c187ec85e/
 [e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/
 [3616a06]: https://github.com/onlyoffice/docspace-mcp/commit/3616a0698b4720ac16b75a4f170534f20ff5ea55/
 [84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/

@@ -29,7 +29,7 @@ Changelog] format and adhering to [Semantic Versioning].
   is being vectorized (`0`), vectorized (`1`) or failed to vectorize (`2`)
   ([41bf399]). When a result lists such files, the tool adds a summary of how
   many are vectorized, in progress and failed, since clients rarely show the
-  meaning of the codes in the output schema to the model.
+  meaning of the codes in the output schema to the model ([fcc7277]).
 - Add the `ai_rooms` toolset for the AI rooms of ONLYOFFICE Apps 4.1, which
   the portal shows in the AI Chat section:
   `get_ai_config`, `get_ai_rooms_folder`, `create_ai_room`, `delete_ai_room`,
@@ -608,6 +608,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[fcc7277]: https://github.com/onlyoffice/docspace-mcp/commit/fcc7277a0a684fd95056f342f9e216a3c70efc2b/
 [3e872dc]: https://github.com/onlyoffice/docspace-mcp/commit/3e872dcdee3a2c5185c11d90d895028f38848470/
 [b0ac900]: https://github.com/onlyoffice/docspace-mcp/commit/b0ac900c60110116483452d79de0192c187ec85e/
 [e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/

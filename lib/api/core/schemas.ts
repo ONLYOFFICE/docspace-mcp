@@ -306,9 +306,9 @@ export const RoomTypeSchema = z.union([
  * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.1.0-server/products/ASC.Files/Core/ApiModels/RequestDto/CreateRoomRequestDto.cs/#L39 | ONLYOFFICE Apps Reference}
  */
 export const AiRoomTypeSchema = z.union([
-  z.literal(10).describe("Skill set (Instructions room). Holds skills, Markdown files with name and description in the frontmatter, that agents use."),
-  z.literal(11).describe("Knowledge base (Knowledge room). Holds files that are vectorized for retrieval by agents."),
-  z.literal(12).describe("Agent (AI project). Brings skill sets, knowledge bases and a chat model together and is shared with the team."),
+  z.literal(10).describe("Skill set (Instructions room)."),
+  z.literal(11).describe("Knowledge base (Knowledge room)."),
+  z.literal(12).describe("Agent (AI project)."),
 ])
 
 /**
@@ -736,7 +736,7 @@ export const FolderDtoSchema = FileEntryDtoSchema.extend({
   private: z.boolean().optional().describe("Specifies if the folder is private or not."),
   type: zod.unionToEnum(FolderType, "The folder type.").optional(),
   inRoom: z.boolean().optional().describe("Specifies if the folder is placed in the room or not."),
-  linkedProjectsCount: z.number().nullable().optional().describe("How many agents (AI projects) use the room, including the agents the user may not read. Filled in for a skill set and a knowledge base only, null for other rooms."),
+  linkedProjectsCount: z.number().nullable().optional().describe("How many agents use the skill set or knowledge base, including the ones the user may not read. Null for other rooms."),
 })
 
 /**

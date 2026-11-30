@@ -1197,7 +1197,7 @@ export const regularToolsets = [
       {
         name: "set_room_security",
         title: "Set Room Access",
-        description: "Invite or remove users from a room. A user removed from an agent (AI project) also loses their chats with it, including their files, permanently.",
+        description: "Invite or remove users from a room. Removing a user from an agent permanently deletes their chats with it.",
         inputSchema: SetRoomSecurityInputJsonSchema,
         outputSchema: SetRoomSecurityOutputJsonSchema,
         annotations: {
@@ -1345,12 +1345,12 @@ export const regularToolsets = [
   },
   {
     name: "ai_rooms",
-    description: "Operations for working with AI rooms, which the portal shows in the AI Chat section: agents (AI projects) that bring a chat model, skill sets and knowledge bases together and are shared with a team, skill sets (Instructions rooms) with skills, and knowledge bases (Knowledge rooms) with files for retrieval. Requires ONLYOFFICE Apps 4.1 or later with AI enabled on the portal.",
+    description: "Operations for working with AI rooms of the AI Chat section: agents (AI projects), skill sets (Instructions rooms) and knowledge bases (Knowledge rooms). Requires ONLYOFFICE Apps 4.1 or later with AI enabled on the portal.",
     tools: [
       {
         name: "get_ai_config",
         title: "Get AI Config",
-        description: "Get whether AI and vectorization are enabled on the portal. Call it before working with AI rooms: when aiReady is false, the other AI room tools are refused, and when vectorizationEnabled is false, knowledge bases cannot be created or filled.",
+        description: "Get whether AI and vectorization are enabled on the portal.",
         inputSchema: z.toJSONSchema(z.object({}), {io: "input"}),
         outputSchema: GetAiConfigOutputJsonSchema,
         annotations: {
@@ -1363,7 +1363,7 @@ export const regularToolsets = [
       {
         name: "get_ai_rooms_folder",
         title: "Get AI Rooms Folder",
-        description: "Get the agents, skill sets and knowledge bases of the AI Chat section, without its chats. These rooms are not listed by get_rooms_folder. For a skill set or a knowledge base, linkedProjectsCount tells how many agents use it.",
+        description: "Get the agents, skill sets and knowledge bases of the AI Chat section. get_rooms_folder does not list them.",
         inputSchema: GetAiRoomsFolderInputJsonSchema,
         outputSchema: GetAiRoomsFolderOutputJsonSchema,
         annotations: {
@@ -1376,7 +1376,7 @@ export const regularToolsets = [
       {
         name: "create_ai_room",
         title: "Create AI Room",
-        description: "Create an agent, a skill set or a knowledge base. A skill set (Instructions room, roomType 10) holds skills: Markdown files uploaded with upload_file into the room itself, each starting with a YAML frontmatter between two --- lines with name (lowercase letters, digits and single hyphens, up to 64 characters) and description (up to 1024 characters); a skill set holds up to 100 skills. A knowledge base (Knowledge room, roomType 11) holds files that are vectorized for retrieval, such as txt, md, docx, xlsx, pptx and pdf up to 30 MB: upload text with upload_file or copy documents into it with copy_batch_items; it can be created and filled only while vectorization is enabled. An agent (AI project, roomType 12) holds no files: add skill sets and knowledge bases to it with link_ai_agent_sources, choose its chat model with set_ai_agent_model and invite the team with set_room_security.",
+        description: "Create an agent, a skill set or a knowledge base. A skill is a Markdown file uploaded into a skill set with upload_file, starting with a YAML frontmatter with name (lowercase letters, digits and hyphens) and description. Files copied or uploaded into a knowledge base are vectorized for retrieval. An agent holds no files: add skill sets and knowledge bases to it with link_ai_agent_sources.",
         inputSchema: CreateAiRoomInputJsonSchema,
         outputSchema: CreateAiRoomOutputJsonSchema,
         annotations: {
@@ -1389,7 +1389,7 @@ export const regularToolsets = [
       {
         name: "delete_ai_room",
         title: "Delete AI Room",
-        description: "Delete an agent, a skill set or a knowledge base with all its files. The deletion is permanent: the room does not go to the trash, and AI rooms cannot be archived. A deleted skill set or knowledge base is removed from the agents that use it, which get_ai_source_agents lists. Rooms of other types are refused.",
+        description: "Permanently delete an agent, a skill set or a knowledge base with all its files, bypassing the trash. A deleted skill set or knowledge base is removed from the agents that use it.",
         inputSchema: DeleteAiRoomInputJsonSchema,
         annotations: {
           title: "Delete AI Room",
@@ -1414,7 +1414,7 @@ export const regularToolsets = [
       {
         name: "link_ai_agent_sources",
         title: "Link AI Agent Sources",
-        description: "Add skill sets and knowledge bases to an agent. Every member of the agent gets read access to them. An agent uses up to 20 rooms of each type; rooms already added are skipped. Adding needs the right to edit the agent and each room.",
+        description: "Add skill sets and knowledge bases to an agent. Its members get read access to them.",
         inputSchema: AiAgentSourcesInputJsonSchema,
         annotations: {
           title: "Link AI Agent Sources",
@@ -1426,7 +1426,7 @@ export const regularToolsets = [
       {
         name: "unlink_ai_agent_sources",
         title: "Unlink AI Agent Sources",
-        description: "Remove skill sets and knowledge bases from an agent. The members of the agent who are not members of a room lose access to it. Rooms that the agent does not use are ignored.",
+        description: "Remove skill sets and knowledge bases from an agent.",
         inputSchema: AiAgentSourcesInputJsonSchema,
         annotations: {
           title: "Unlink AI Agent Sources",
@@ -1438,7 +1438,7 @@ export const regularToolsets = [
       {
         name: "get_ai_source_agents",
         title: "Get AI Source Agents",
-        description: "Get the agents that use a skill set or a knowledge base, sorted by title. Only the agents the user may read are listed, so the list can be shorter than the linkedProjectsCount of the room.",
+        description: "Get the agents that use a skill set or a knowledge base.",
         inputSchema: GetAiSourceAgentsInputJsonSchema,
         outputSchema: GetAiSourceAgentsOutputJsonSchema,
         annotations: {
@@ -1451,7 +1451,7 @@ export const regularToolsets = [
       {
         name: "get_ai_agent_model",
         title: "Get AI Agent Model",
-        description: "Get the chat model of an agent. A null profileId means that the agent uses the default model of the portal.",
+        description: "Get the chat model of an agent.",
         inputSchema: GetAiAgentModelInputJsonSchema,
         outputSchema: GetAiAgentModelOutputJsonSchema,
         annotations: {
@@ -1464,7 +1464,7 @@ export const regularToolsets = [
       {
         name: "set_ai_agent_model",
         title: "Set AI Agent Model",
-        description: "Set the chat model of an agent to a profile from get_ai_profiles. The model can be replaced but not reset to the default model of the portal.",
+        description: "Set the chat model of an agent to a profile from get_ai_profiles. It cannot be reset to the portal default afterwards.",
         inputSchema: SetAiAgentModelInputJsonSchema,
         outputSchema: SetAiAgentModelOutputJsonSchema,
         annotations: {
@@ -1477,7 +1477,7 @@ export const regularToolsets = [
       {
         name: "get_ai_profiles",
         title: "Get AI Profiles",
-        description: "Get the chat model profiles of the portal that an agent can use.",
+        description: "Get the chat model profiles that an agent can use.",
         inputSchema: z.toJSONSchema(z.object({}), {io: "input"}),
         outputSchema: GetAiProfilesOutputJsonSchema,
         annotations: {
@@ -1490,7 +1490,7 @@ export const regularToolsets = [
       {
         name: "get_ai_skills",
         title: "Get AI Skills",
-        description: "Get the skills of a skill set, or of all skill sets of an agent. A skill ID is the ID of its Markdown file, which get_file_info and download_file_as_text accept.",
+        description: "Get the skills of a skill set, or of all skill sets of an agent.",
         inputSchema: GetAiSkillsInputJsonSchema,
         outputSchema: GetAiSkillsOutputJsonSchema,
         annotations: {
@@ -1503,7 +1503,7 @@ export const regularToolsets = [
       {
         name: "retry_vectorization",
         title: "Retry Vectorization",
-        description: "Vectorize files of a knowledge base again, such as files whose vectorizationStatus is 2 (failed). Only room managers can do it, and only for files whose security.Vectorization is true. Files that are already vectorized or being vectorized are skipped without an error. Check the progress with the vectorizationStatus field of get_file_info.",
+        description: "Vectorize files of a knowledge base again, such as files whose vectorizationStatus is 2 (failed).",
         inputSchema: RetryVectorizationInputJsonSchema,
         annotations: {
           title: "Retry Vectorization",

@@ -26,7 +26,6 @@ export class Protocol extends protocol.Protocol<types.Request, types.Notificatio
   private initialized: boolean | undefined = true
 
   private clientCapabilities: types.ClientCapabilities = {}
-  private clientCapabilitiesLocked = false
 
   private serverCapabilities: types.ServerCapabilities = {}
   private serverCapabilitiesLocked = false
@@ -45,19 +44,15 @@ export class Protocol extends protocol.Protocol<types.Request, types.Notificatio
     return this.serverCapabilities
   }
 
-  lockClientCapabilities(): void {
-    this.clientCapabilitiesLocked = true
-  }
-
   lockServerCapabilities(): void {
     this.serverCapabilitiesLocked = true
   }
 
-  registerClientCapabilities(cc: types.ClientCapabilities): void {
-    if (this.clientCapabilitiesLocked) {
-      throw new Error("Client capabilities are locked")
-    }
-    this.clientCapabilities = protocol.mergeCapabilities(this.clientCapabilities, cc)
+  // Some clients resend initialize on the same connection, for example after
+  // timing out while npx is still installing the package. Replace rather than
+  // reject, as the SDK Server does.
+  setClientCapabilities(cc: types.ClientCapabilities): void {
+    this.clientCapabilities = cc
   }
 
   registerServerCapabilities(sc: types.ServerCapabilities): void {

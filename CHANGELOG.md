@@ -92,25 +92,20 @@ Changelog] format and adhering to [Semantic Versioning].
   when a host directory is mounted as the uploads directory and its host path
   is passed in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
   `prepare_local_upload` returns the file paths ([6b23e2e]).
-- Add the `forms` toolset for form spaces of the Forms app, called Form Filling
-  rooms before ONLYOFFICE Apps 4.0. Since 4.0 the portal lists them only in the
-  Forms app, so `get_rooms_folder` did not find them by default, even a form
-  space the assistant had just created. The toolset has the `get_forms_folder`,
-  `create_form_space`, `get_form_space_info`, `update_form_space`,
-  `set_form_space_security` and `get_form_space_security_info` tools.
-  `get_forms_folder` also lists form space templates.
-  `create_form_space` and `update_form_space` set whether the form space
-  collects the results of filled forms into an XLSX spreadsheet.
-  `set_form_space_security` accepts only the access levels of a form space.
-  The toolset has no tool to archive a form space, since the Forms app has no
-  archive, and no tool to delete one yet ([3616a06]).
+- Support form spaces of the Forms app, called Form Filling rooms before
+  ONLYOFFICE Apps 4.0, in the `rooms` toolset. Since 4.0 the portal lists them
+  only in the Forms app, so `get_rooms_folder` did not find them by default,
+  even a form space the assistant had just created. `get_rooms_folder` now
+  accepts the `Forms` and `FormTemplates` search areas. `create_room` and
+  `update_room` take the `saveFormAsXLSX` option, which sets whether a form
+  space collects the results of filled forms into an XLSX spreadsheet. The
+  descriptions of the room type and of the form space access levels follow
+  the Forms app. In other rooms, Form filler is described as viewing, form
+  filling, reviewing and commenting, as in the ONLYOFFICE Apps client
+  ([803c1a4]).
 
 ### Changed
 
-- **Breaking** Remove the Form Filling room type (`1`) from the `create_room`
-  and `get_room_types` tools and from the `type` filter of `get_rooms_folder`.
-  Use the `forms` toolset for form spaces instead. If `DOCSPACE_TOOLSETS` lists
-  toolsets explicitly, add `forms` to it ([3616a06]).
 - List the access levels of skill sets, knowledge bases and agents
   in `get_room_access_levels`, and mention in the `archive_room` description
   that AI rooms cannot be archived ([7d7f7b6]).
@@ -147,6 +142,12 @@ Changelog] format and adhering to [Semantic Versioning].
 - Refer to the "My documents" section as "Files" in the long description of
   the plugin for Codex and the ChatGPT desktop app, and mention form spaces
   there ([e793918]).
+- List only the names of the access levels in the `access` parameter of the
+  `set_room_security` tool and refer to the `get_room_access_levels` tool for
+  the levels available in the room and their descriptions, since they depend
+  on the room type ([b4836b9]).
+- Name the room manager access level "Room manager" instead of "Room manager
+  (Paid)" in the tool schemas ([f385096]).
 
 ### Fixed
 
@@ -214,6 +215,10 @@ Changelog] format and adhering to [Semantic Versioning].
   templates could not be listed. The filter now describes each search area.
   The `searchArea` filter of `get_folder_content` accepts the same values, and
   also `Forms` and `FormTemplates` ([84df380]).
+- Accept a repeated `initialize` request on the same connection instead of
+  rejecting it with "Client capabilities are locked", which broke clients that
+  retry the handshake, such as the ONLYOFFICE AI plugin started through `npx`
+  ([03e75ee]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -611,8 +616,11 @@ There are no noticeable changes in version [3.0.1].
 [fcc7277]: https://github.com/onlyoffice/docspace-mcp/commit/fcc7277a0a684fd95056f342f9e216a3c70efc2b/
 [3e872dc]: https://github.com/onlyoffice/docspace-mcp/commit/3e872dcdee3a2c5185c11d90d895028f38848470/
 [b0ac900]: https://github.com/onlyoffice/docspace-mcp/commit/b0ac900c60110116483452d79de0192c187ec85e/
+[803c1a4]: https://github.com/onlyoffice/docspace-mcp/commit/803c1a4149f6ac4a935f3c236efbfacbdaded2af/
+[f385096]: https://github.com/onlyoffice/docspace-mcp/commit/f3850965931c9e0d6df6b14aa48ef3bc310ede32/
+[b4836b9]: https://github.com/onlyoffice/docspace-mcp/commit/b4836b9335a4fa5cd65532c47a3e2931c5f0c584/
+[03e75ee]: https://github.com/onlyoffice/docspace-mcp/commit/03e75ee41bb831d3f164979cfd847f858caac999/
 [e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/
-[3616a06]: https://github.com/onlyoffice/docspace-mcp/commit/3616a0698b4720ac16b75a4f170534f20ff5ea55/
 [84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/
 [fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/
 [7e5e282]: https://github.com/onlyoffice/docspace-mcp/commit/7e5e2827986e6f7b224ba8c53715492fd9d59748/

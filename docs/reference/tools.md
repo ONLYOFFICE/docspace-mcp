@@ -15,9 +15,8 @@ ONLYOFFICE Apps functionality into manageable categories.
 | 1   | `ai_rooms`   | Operations for working with AI rooms of the AI Chat section: agents (AI projects), skill sets (Instructions rooms) and knowledge bases (Knowledge rooms). Requires ONLYOFFICE Apps 4.1 or later with AI enabled on the portal. |
 | 2   | `files`      | Operations for working with files.                                                                                                                                                                                             |
 | 3   | `folders`    | Operations for working with folders, including the 'Files' section (formerly 'My Documents').                                                                                                                                  |
-| 4   | `forms`      | Operations for working with form spaces of the Forms app (formerly Form Filling rooms), where people fill out PDF forms and their responses are collected.                                                                     |
-| 5   | `people`     | Operations for working with users.                                                                                                                                                                                             |
-| 6   | `rooms`      | Operations for working with rooms of the Rooms app.                                                                                                                                                                            |
+| 4   | `people`     | Operations for working with users.                                                                                                                                                                                             |
+| 5   | `rooms`      | Operations for working with rooms, including form spaces of the Forms app (formerly Form Filling rooms, room type 1), where people fill out PDF forms and their responses are collected.                                       |
 
 <!--generate toolsets-end-->
 
@@ -75,36 +74,25 @@ ONLYOFFICE Apps operation.
 | 29  | `get_my_folder`      | Get the 'Files' folder (formerly 'My Documents'). |
 | 30  | `rename_folder`      | Rename a folder.                                  |
 
-### Forms toolset
-
-| #   | Tool Name                      | Tool Description                                                                                                                                             |
-| --- | ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 31  | `create_form_space`            | Create a form space in the Forms app.                                                                                                                        |
-| 32  | `get_form_space_info`          | Get form space information.                                                                                                                                  |
-| 33  | `get_form_space_security_info` | Get a list of users with their access levels to a form space.                                                                                                |
-| 34  | `get_forms_folder`             | Get the form spaces or the form space templates of the Forms app.                                                                                            |
-| 35  | `set_form_space_security`      | Invite or remove users from a form space.                                                                                                                    |
-| 36  | `update_form_space`            | Rename a form space or change whether it collects the results of filled forms into an XLSX spreadsheet. Use set_form_space_security to change access rights. |
-
 ### People toolset
 
 | #   | Tool Name        | Tool Description |
 | --- | ---------------- | ---------------- |
-| 37  | `get_all_people` | Get all people.  |
+| 31  | `get_all_people` | Get all people.  |
 
 ### Rooms toolset
 
-| #   | Tool Name                | Tool Description                                                                                                                                         |
-| --- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 38  | `archive_room`           | Archive a room. AI rooms cannot be archived; delete them with delete_ai_room.                                                                            |
-| 39  | `create_room`            | Create a room.                                                                                                                                           |
-| 40  | `get_room_access_levels` | Get a list of available room invitation access levels.                                                                                                   |
-| 41  | `get_room_info`          | Get room information.                                                                                                                                    |
-| 42  | `get_room_security_info` | Get a list of users with their access levels to a room.                                                                                                  |
-| 43  | `get_room_types`         | Get a list of available room types.                                                                                                                      |
-| 44  | `get_rooms_folder`       | Get the 'Rooms' folder.                                                                                                                                  |
-| 45  | `set_room_security`      | Invite or remove users from a room. Removing a user from an agent permanently deletes their chats with it.                                               |
-| 46  | `update_room`            | Rename a room by setting a new title. Only the title can be changed; use set_room_security to change access rights and archive_room to archive the room. |
+| #   | Tool Name                | Tool Description                                                                                                                                                                                                        |
+| --- | ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 32  | `archive_room`           | Archive a room. AI rooms cannot be archived; delete them with delete_ai_room.                                                                                                                                           |
+| 33  | `create_room`            | Create a room. To create a form space of the Forms app, set roomType to 1.                                                                                                                                              |
+| 34  | `get_room_access_levels` | Get a list of available room invitation access levels.                                                                                                                                                                  |
+| 35  | `get_room_info`          | Get room information.                                                                                                                                                                                                   |
+| 36  | `get_room_security_info` | Get a list of users with their access levels to a room.                                                                                                                                                                 |
+| 37  | `get_room_types`         | Get a list of available room types.                                                                                                                                                                                     |
+| 38  | `get_rooms_folder`       | Get the 'Rooms' folder. Form spaces of the Forms app are listed only with searchArea set to Forms.                                                                                                                      |
+| 39  | `set_room_security`      | Invite or remove users from a room. Removing a user from an agent permanently deletes their chats with it.                                                                                                              |
+| 40  | `update_room`            | Rename a room by setting a new title, or change whether a form space collects the results of filled forms into an XLSX spreadsheet. Use set_room_security to change access rights and archive_room to archive the room. |
 
 <!--generate tools-end-->
 

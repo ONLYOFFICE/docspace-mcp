@@ -39,7 +39,7 @@ MCP Server supports three transports: `stdio`, `sse`, and `streamable-http`.
 ### Tool
 A callable function used in MCP terminology and exposed by an MCP server. When a user prompts the LLM to perform an action, like create a room or fetch a file, it
 invokes a tool by name with a set of parameters. The ONLYOFFICE Apps MCP Server exposes
-[tools organized into toolsets](tools.md#regular-tools) such as `files`, `rooms`, `forms`, `folders`, `people` and `ai_rooms`.
+[tools organized into toolsets](tools.md#regular-tools) such as `files`, `rooms`, `folders`, `people` and `ai_rooms`.
 
 ### Toolset
 A named group of related tools. Toolsets let you enable or disable a whole
@@ -63,7 +63,7 @@ users. The `DOCSPACE_BASE_URL` environment variable points to your workspace.
 A room is a shared space where users work together on files. Rooms have types (e.g. collaboration room, public room), configurable access levels, and their own membership lists. Rooms are distinct from folders as they sit at the top level of the ONLYOFFICE Apps hierarchy.
 
 ### Form space
-A space of the Forms app where people fill out PDF forms and their results are collected in the Complete and In process folders. Before ONLYOFFICE Apps 4.0 form spaces were Form Filling rooms of the Rooms section. The MCP server handles them with the `forms` toolset.
+A room of type `1` (formerly Form Filling room) where people fill out PDF forms and their results are collected in the Complete and In process folders. Since ONLYOFFICE Apps 4.0 form spaces are shown in the Forms app rather than in the Rooms section. The MCP server handles them with the tools of the `rooms` toolset, and `get_rooms_folder` lists them with `searchArea` set to `Forms`.
 
 ### AI rooms
 Rooms that give a team an AI assistant, listed in the **AI Chat** section

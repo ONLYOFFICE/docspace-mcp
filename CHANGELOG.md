@@ -126,6 +126,9 @@ Changelog] format and adhering to [Semantic Versioning].
   rejecting it with "Client capabilities are locked", which broke clients that
   retry the handshake, such as the ONLYOFFICE AI plugin started through `npx`
   ([03e75ee]).
+- Mark the `move_batch_items` tool as destructive. Moving removes items from
+  their folder and gives them the access rights of the destination room, so it
+  is not an additive update.
 
 ## [3.4.1] - 2026-11-19
 

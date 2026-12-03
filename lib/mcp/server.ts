@@ -656,7 +656,7 @@ export const regularToolsets = [
         annotations: {
           title: "Move Items",
           readOnlyHint: false,
-          destructiveHint: false,
+          destructiveHint: true,
           openWorldHint: false,
         },
       },

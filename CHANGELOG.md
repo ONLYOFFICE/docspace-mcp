@@ -3,6 +3,14 @@
 This document records all notable changes to the project, following the [Keep a
 Changelog] format and adhering to [Semantic Versioning].
 
+## [Unreleased]
+
+### Fixed
+
+- Mark the `move_batch_items` tool as destructive. Moving removes items from
+  their folder and gives them the access rights of the destination room, so it
+  is not an additive update.
+
 ## [3.4.1] - 2026-11-19
 
 ### Changed

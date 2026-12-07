@@ -7,23 +7,6 @@ Changelog] format and adhering to [Semantic Versioning].
 
 ### Added
 
-- Add the `run_builder_script` tool to the `files` toolset. It runs an
-  ONLYOFFICE Document Builder script through `POST api/2.0/docs/builder` and
-  waits for the operation to finish. It returns only the saved files, each with
-  its `id`, `title`, `version`, `webUrl` and `folderId` unless `filters.fields`
-  asks for other fields. When the script fails, it explains the Document
-  Builder error code that the portal reports and what to do about it
-  ([cca18f4]). When the client cancels the call or drops the connection, or
-  the file operation timeout passes, it terminates the operation through
-  `PUT api/2.0/files/fileops/terminate/{id}`, so the abandoned script saves no
-  files and does not keep the portal from running the next script. It also
-  terminates an operation that the portal starts after the call has been
-  abandoned, and when the portal fails to terminate the operation, it warns
-  that the script may still run and save files ([e4b1fd9]).
-- Add the `get_office_api_reference` tool to the `files` toolset. It looks up
-  classes, methods and enumerations of the Office JavaScript API that
-  `run_builder_script` scripts are written against, reading the reference from
-  api.onlyoffice.com and caching it in memory ([8f42745]).
 - Add the `prepare_local_upload` and `upload_local_file` tools to the `files`
   toolset. They upload a file of any format, including binary, from the
   computer the server runs on through a chunked upload session, so files no
@@ -96,8 +79,7 @@ Changelog] format and adhering to [Semantic Versioning].
   to the API later ([41ea974]).
 - Do not run a tool call that the client cancels before its handler starts.
   A request signal that had already aborted was not passed on, so the call
-  still reached the portal, and `run_builder_script` could start a script that
-  nobody waited for ([5daa233]).
+  still reached the portal ([5daa233]).
 - Accept the `toolsets`, `enabled_tools` and `disabled_tools` query parameters.
   They were checked against an empty list of allowed values, so any value was
   rejected and the session was not created. They now accept the same values as
@@ -545,10 +527,7 @@ There are no noticeable changes in version [3.0.1].
 [f54d135]: https://github.com/onlyoffice/docspace-mcp/commit/f54d1355b6cfa1e42705a7ee344631750e03d150/
 [3dbe135]: https://github.com/onlyoffice/docspace-mcp/commit/3dbe1355b347ec374c8a23a3ddc06ca584998e23/
 [5daa233]: https://github.com/onlyoffice/docspace-mcp/commit/5daa233e91eed96575829148e3e1de141381dad2/
-[e4b1fd9]: https://github.com/onlyoffice/docspace-mcp/commit/e4b1fd9e4c287bff61a0e03bac75392c1b2cfe07/
 [6b23e2e]: https://github.com/onlyoffice/docspace-mcp/commit/6b23e2e7d3c3ca0b4c21d43ad88e67c47f17c3d9/
-[8f42745]: https://github.com/onlyoffice/docspace-mcp/commit/8f42745b20805e9913727e5e492098367012d19f/
-[cca18f4]: https://github.com/onlyoffice/docspace-mcp/commit/cca18f404ca34909a9af6a2a393607f2e5ee24e6/
 [41ea974]: https://github.com/onlyoffice/docspace-mcp/commit/41ea974dac25f184ac8cd3e7cd79da126f384dac/
 [050e932]: https://github.com/onlyoffice/docspace-mcp/commit/050e932c620bfa957781bd964ddde392ecd4d457/
 [5edb220]: https://github.com/onlyoffice/docspace-mcp/commit/5edb2208b5d48620d5674f227422e0806536ce5c/

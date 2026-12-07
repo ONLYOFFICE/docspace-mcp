@@ -315,7 +315,7 @@ const MoveBatchItemsInputSchema = z.object({
   // array(z.union([z.number(), z.string()])).
     array(z.unknown()).
     optional().
-    describe("The IDs of the folders to move items to."),
+    describe("The IDs of the folders to move."),
   fileIds: z.
   // The Windsurf Editor is experiencing an issue parsing the following type.
   // array(z.union([z.number(), z.string()])).

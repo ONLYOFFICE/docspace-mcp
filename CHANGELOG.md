@@ -10,6 +10,9 @@ Changelog] format and adhering to [Semantic Versioning].
 - Mark the `move_batch_items` tool as destructive. Moving removes items from
   their folder and gives them the access rights of the destination room, so it
   is not an additive update ([934c895]).
+- Mark the `copy_batch_items`, `move_batch_items` and `upload_file` tools as
+  open-world, since each one can place files in a public room that is available
+  without signing in.
 
 ## [3.4.1] - 2026-11-19
 

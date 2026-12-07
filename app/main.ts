@@ -12,7 +12,6 @@ import * as config from "../lib/config.ts"
 import * as mcp from "../lib/mcp.ts"
 import * as meta from "../lib/meta.ts"
 import * as oauth from "../lib/oauth.ts"
-import * as officeApi from "../lib/office-api.ts"
 import * as utilAbort from "../lib/util/abort.ts"
 import * as errors from "../lib/util/errors.ts"
 import * as utilExpress from "../lib/util/express.ts"
@@ -195,18 +194,6 @@ function startStdio(env: z.ZodSafeParseResult<config.Env>): r.Result<Start, Erro
 
       const fc = new apiExtra.FileOperationCaller(fcc)
 
-      let rf = globalThis.fetch
-
-      rf = utilFetch.withLogger(ml, rf)
-      rf = utilAbort.wrapFetch(rf)
-
-      const orc: officeApi.ReferenceConfig = {
-        baseUrl: officeApi.defaultBaseUrl,
-        userAgent: env.data.api.userAgent,
-        ttl: officeApi.defaultTtl,
-        fetch: rf,
-      }
-
       const csc: mcp.ServerConfig = {
         dynamic: env.data.mcp.dynamic,
         tools: env.data.mcp.tools,
@@ -216,7 +203,6 @@ function startStdio(env: z.ZodSafeParseResult<config.Env>): r.Result<Start, Erro
         resolver: new apiExtra.Resolver(c),
         uploader: new apiExtra.Uploader(c),
         fileOperationCaller: fc,
-        officeApiReference: new officeApi.Reference(orc),
         localDirectory: utilLocal.directoryConfig(meta.distribution, env.data.local.client),
       }
 
@@ -440,20 +426,6 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
   const sp = new config.SettingsParser(spc)
 
-  let rf = globalThis.fetch
-
-  rf = utilFetch.withLogger(logger, rf)
-  rf = utilAbort.wrapFetch(rf)
-
-  const orc: officeApi.ReferenceConfig = {
-    baseUrl: officeApi.defaultBaseUrl,
-    userAgent: env.api.userAgent,
-    ttl: officeApi.defaultTtl,
-    fetch: rf,
-  }
-
-  const or = new officeApi.Reference(orc)
-
   const create = (req: express.Request): r.Result<utilMcp.Protocol, Error> => {
     const s = sp.parse(req)
     if (s.err) {
@@ -572,7 +544,6 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       resolver: new apiExtra.Resolver(c),
       uploader: new apiExtra.Uploader(c),
       fileOperationCaller: fc,
-      officeApiReference: or,
       localDirectory: {
         path: "",
         client: "",

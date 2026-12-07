@@ -12,7 +12,7 @@ Changelog] format and adhering to [Semantic Versioning].
   is not an additive update ([934c895]).
 - Mark the `copy_batch_items`, `move_batch_items` and `upload_file` tools as
   open-world, since each one can place files in a public room that is available
-  without signing in.
+  without signing in ([a398d20]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -407,6 +407,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [934c895]: https://github.com/onlyoffice/docspace-mcp/commit/934c89530a6bfff80980f93bb0bce30d8d58aaca/
 [07a4fa8]: https://github.com/onlyoffice/docspace-mcp/commit/07a4fa87d0124a904bc7729556a21d637822517b/
 [b85f489]: https://github.com/onlyoffice/docspace-mcp/commit/b85f489d4c57751046816c5d43e430a5a2146542/

@@ -134,7 +134,8 @@ Changelog] format and adhering to [Semantic Versioning].
   without signing in ([a398d20]).
 - Describe the `folderIds` option of the `move_batch_items` tool as the folders
   to move. It was described as the folders to move the items to, so a model
-  could pass the destination folder in it and move that folder instead.
+  could pass the destination folder in it and move that folder instead
+  ([ba8ed7f]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -529,6 +530,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/
 [803c1a4]: https://github.com/onlyoffice/docspace-mcp/commit/803c1a4149f6ac4a935f3c236efbfacbdaded2af/

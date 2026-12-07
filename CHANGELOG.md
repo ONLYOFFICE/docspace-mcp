@@ -132,6 +132,9 @@ Changelog] format and adhering to [Semantic Versioning].
 - Mark the `copy_batch_items`, `move_batch_items` and `upload_file` tools as
   open-world, since each one can place files in a public room that is available
   without signing in ([a398d20]).
+- Describe the `folderIds` option of the `move_batch_items` tool as the folders
+  to move. It was described as the folders to move the items to, so a model
+  could pass the destination folder in it and move that folder instead.
 
 ## [3.4.1] - 2026-11-19
 

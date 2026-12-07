@@ -706,7 +706,7 @@ export const regularToolsets = [
           title: "Upload Local File",
           readOnlyHint: false,
           destructiveHint: false,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
       {
@@ -731,7 +731,7 @@ export const regularToolsets = [
           title: "Run Builder Script",
           readOnlyHint: false,
           destructiveHint: true,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
     ],

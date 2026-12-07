@@ -129,6 +129,9 @@ Changelog] format and adhering to [Semantic Versioning].
 - Mark the `move_batch_items` tool as destructive. Moving removes items from
   their folder and gives them the access rights of the destination room, so it
   is not an additive update ([8b58db4]).
+- Mark the `copy_batch_items`, `move_batch_items` and `upload_file` tools as
+  open-world, since each one can place files in a public room that is available
+  without signing in ([a398d20]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -523,6 +526,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/
 [803c1a4]: https://github.com/onlyoffice/docspace-mcp/commit/803c1a4149f6ac4a935f3c236efbfacbdaded2af/
 [f385096]: https://github.com/onlyoffice/docspace-mcp/commit/f3850965931c9e0d6df6b14aa48ef3bc310ede32/

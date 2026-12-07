@@ -645,7 +645,7 @@ export const regularToolsets = [
           title: "Copy Items",
           readOnlyHint: false,
           destructiveHint: false,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
       {
@@ -657,7 +657,7 @@ export const regularToolsets = [
           title: "Move Items",
           readOnlyHint: false,
           destructiveHint: true,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
       {
@@ -681,7 +681,7 @@ export const regularToolsets = [
           title: "Upload File",
           readOnlyHint: false,
           destructiveHint: false,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
       {
@@ -706,7 +706,7 @@ export const regularToolsets = [
           title: "Upload Local File",
           readOnlyHint: false,
           destructiveHint: false,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
       {
@@ -731,7 +731,7 @@ export const regularToolsets = [
           title: "Run Builder Script",
           readOnlyHint: false,
           destructiveHint: true,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
     ],

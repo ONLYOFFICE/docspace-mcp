@@ -9,7 +9,7 @@ Changelog] format and adhering to [Semantic Versioning].
 
 - Mark the `move_batch_items` tool as destructive. Moving removes items from
   their folder and gives them the access rights of the destination room, so it
-  is not an additive update.
+  is not an additive update ([934c895]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -404,6 +404,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[934c895]: https://github.com/onlyoffice/docspace-mcp/commit/934c89530a6bfff80980f93bb0bce30d8d58aaca/
 [07a4fa8]: https://github.com/onlyoffice/docspace-mcp/commit/07a4fa87d0124a904bc7729556a21d637822517b/
 [b85f489]: https://github.com/onlyoffice/docspace-mcp/commit/b85f489d4c57751046816c5d43e430a5a2146542/
 [2957e91]: https://github.com/onlyoffice/docspace-mcp/commit/2957e91658789c52b04f60eee0de04feeaa9e69d/

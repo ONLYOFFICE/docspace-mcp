@@ -221,6 +221,25 @@ export const DownloadRequestDtoSchema = BaseBatchRequestDtoSchema.extend({
 })
 
 /**
+ * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/develop/products/ASC.Files/Core/ApiModels/RequestDto/DocsBuilderRequestDto.cs | ONLYOFFICE Apps Reference}
+ */
+export const DocsBuilderOutputDtoSchema = z.object({
+  fileId: z.number().optional(),
+  folderId: z.number().optional(),
+  title: z.string().optional(),
+})
+
+/**
+ * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/develop/products/ASC.Files/Core/ApiModels/RequestDto/DocsBuilderRequestDto.cs | ONLYOFFICE Apps Reference}
+ */
+export const DocsBuilderRequestDtoSchema = z.object({
+  script: z.string(),
+  folderId: z.number().optional(),
+  outputs: z.record(z.string(), DocsBuilderOutputDtoSchema).optional(),
+  argument: z.record(z.string(), z.unknown()).optional(),
+})
+
+/**
  * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v3.0.4-server/products/ASC.Files/Core/ApiModels/RequestDto/BatchModelRequestDto.cs/#L93 | ONLYOFFICE Apps Reference}
  */
 export const DeleteSchema = z.object({
@@ -257,7 +276,7 @@ export const CreateFolderSchema = z.object({
  * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v3.0.4-server/products/ASC.Files/Core/ApiModels/RequestDto/CreateRoomRequestDto.cs/#L30 | ONLYOFFICE Apps Reference}
  */
 export const RoomTypeSchema = z.union([
-  z.literal(1).describe("Form Filling Room. Upload PDF forms into the room. Invite members and guests to fill out a PDF form. Review completed forms and analyze data automatically collected in a spreadsheet."),
+  z.literal(1).describe("Form space (formerly Form Filling room). Upload PDF forms into the form space. Invite members and guests to fill out a PDF form. Review completed forms and analyze data automatically collected in a spreadsheet. Form spaces belong to the Forms app."),
   z.literal(2).describe("Collaboration room. Collaborate on one or multiple documents with your team."),
   z.literal(5).describe("Custom room. Apply your own settings to use this room for any custom purpose."),
   z.literal(6).describe("Public room. Share documents for viewing, editing, commenting, or reviewing without registration. You can also embed this room into any web interface."),
@@ -269,6 +288,7 @@ export const RoomTypeSchema = z.union([
  */
 export const UpdateRoomRequestSchema = z.object({
   title: z.string().optional(),
+  saveFormAsXLSX: z.boolean().optional(),
 })
 
 /**
@@ -733,14 +753,16 @@ export const ShareFilterTypeSchema = z.union([
 ])
 
 /**
- * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v3.1.1-server/products/ASC.Files/Core/Core/VirtualRooms/SearchArea.cs/#L32 | ONLYOFFICE Apps Reference}
+ * {@link https://github.com/ONLYOFFICE/DocSpace-server/blob/v4.0.1-server/products/ASC.Files/Core/Core/VirtualRooms/SearchArea.cs/#L41 | ONLYOFFICE Apps Reference}
  */
 export const SearchAreaSchema = z.union([
   z.literal("Active"),
   z.literal("Archive"),
   z.literal("Any"),
   z.literal("RecentByLinks"),
-  z.literal("Template"),
+  z.literal("Templates"),
+  z.literal("Forms"),
+  z.literal("FormTemplates"),
 ])
 
 /**
@@ -887,7 +909,7 @@ export const GetRoomsFolderFiltersSortBySchema = z.union([
 export const GetRoomsFolderFiltersSchema = z.object({
   type: z.array(zod.unionToEnum(RoomTypeSchema, "The filter by room type.")).optional(),
   subjectId: z.string().optional().describe("The filter by user ID."),
-  searchArea: zod.unionToEnum(SearchAreaSchema, "The room search area (Active, Archive, Any, Recent by links).").optional(),
+  searchArea: zod.unionToEnum(SearchAreaSchema, "The room search area.").optional(),
   withoutTags: z.boolean().optional().describe("Specifies whether to search by tags or not."),
   tags: z.string().optional().describe("The tags in the serialized format."),
   excludeSubject: z.boolean().optional().describe("Specifies whether to exclude search by user or group ID."),

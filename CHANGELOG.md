@@ -5,11 +5,130 @@ Changelog] format and adhering to [Semantic Versioning].
 
 ## [Unreleased]
 
+### Added
+
+- Add the `run_builder_script` tool to the `files` toolset. It runs an
+  ONLYOFFICE Document Builder script through `POST api/2.0/docs/builder` and
+  waits for the operation to finish. It returns only the saved files, each with
+  its `id`, `title`, `version`, `webUrl` and `folderId` unless `filters.fields`
+  asks for other fields. When the script fails, it explains the Document
+  Builder error code that the portal reports and what to do about it
+  ([cca18f4]). When the client cancels the call or drops the connection, or
+  the file operation timeout passes, it terminates the operation through
+  `PUT api/2.0/files/fileops/terminate/{id}`, so the abandoned script saves no
+  files and does not keep the portal from running the next script. It also
+  terminates an operation that the portal starts after the call has been
+  abandoned, and when the portal fails to terminate the operation, it warns
+  that the script may still run and save files ([e4b1fd9]).
+- Add the `get_office_api_reference` tool to the `files` toolset. It looks up
+  classes, methods and enumerations of the Office JavaScript API that
+  `run_builder_script` scripts are written against, reading the reference from
+  api.onlyoffice.com and caching it in memory ([8f42745]).
+- Add the `prepare_local_upload` and `upload_local_file` tools to the `files`
+  toolset. They upload a file of any format, including binary, from the
+  computer the server runs on through a chunked upload session, so files no
+  longer have to pass through the model as text. The tools are available only
+  on the stdio transport. `prepare_local_upload` returns a new file ID and
+  the path to save the file to in `onlyoffice-apps-mcp/uploads` in the
+  temporary directory of the system, with the ID as the file name, so
+  conversations that run at the same time never upload each other's files,
+  and the AI client is given access to one directory only once.
+  `upload_local_file` takes the folder ID, the file ID and the name to give
+  the file, like `upload_file` takes the folder ID and the file name, and
+  removes the local file once it is uploaded. Files of abandoned uploads are
+  removed after a day. Symbolic links that lead outside the directory, hard
+  links and files larger than 100 MiB are refused, even when the file is
+  replaced with a link after the check. In the Docker image the tools are available only
+  when a host directory is mounted as the uploads directory and its host path
+  is passed in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
+  `prepare_local_upload` returns the file paths ([6b23e2e]).
+- Support form spaces of the Forms app, called Form Filling rooms before
+  ONLYOFFICE Apps 4.0, in the `rooms` toolset. Since 4.0 the portal lists them
+  only in the Forms app, so `get_rooms_folder` did not find them by default,
+  even a form space the assistant had just created. `get_rooms_folder` now
+  accepts the `Forms` and `FormTemplates` search areas. `create_room` and
+  `update_room` take the `saveFormAsXLSX` option, which sets whether a form
+  space collects the results of filled forms into an XLSX spreadsheet. The
+  descriptions of the room type and of the form space access levels follow
+  the Forms app. In other rooms, Form filler is described as viewing, form
+  filling, reviewing and commenting, as in the ONLYOFFICE Apps client
+  ([803c1a4]).
+
+### Changed
+
+- Refer to the "My documents" section as "Files" in the `get_my_folder` tool
+  descriptions, mentioning the former name, and in the documentation. The tool
+  name remains unchanged ([932fe9e]).
+- Mention the "Files" section in the `folders` toolset description, so that
+  models look for the `get_my_folder` tool there rather than in the `files`
+  toolset ([19d74f0]).
+- Add the `offset` and `limit` parameters to the `download_file_as_text` tool
+  and truncate large text, so the response does not exceed client size limits
+  ([69cd570]).
+- Send upload chunks as `application/octet-stream` instead of `text/plain`,
+  since they may now carry binary content ([6b23e2e]).
+- Add the "ONLYOFFICE Apps" title to the MCP Registry entry, so the registry
+  shows the server under the product name rather than its
+  `io.github.ONLYOFFICE/docspace` identifier, which remains unchanged. The
+  entry and the MCP bundle now share the plugin description, and the entry
+  links to the ONLYOFFICE website ([3dbe135]).
+- Refer to the "My documents" section as "Files" in the long description of
+  the plugin for Codex and the ChatGPT desktop app, and mention form spaces
+  there ([e793918]).
+- List only the names of the access levels in the `access` parameter of the
+  `set_room_security` tool and refer to the `get_room_access_levels` tool for
+  the levels available in the room and their descriptions, since they depend
+  on the room type ([b4836b9]).
+- Name the room manager access level "Room manager" instead of "Room manager
+  (Paid)" in the tool schemas ([f385096]).
+
 ### Fixed
 
+- Do not mark tool input options with default values, such as `roomType` of
+  the `create_room` tool and `count` of the listing filters, as required in
+  the published input schemas ([5edb220]).
+- Do not forbid additional properties in the published tool input schemas.
+  Unknown arguments were always ignored rather than rejected, so declaring
+  `additionalProperties: false` did not match the actual behavior ([050e932]).
+- List the allowed values as `enum` in the published tool input schemas, such
+  as `fields` of the listing filters, instead of only in the descriptions.
+  Output schemas still omit `enum`, so that clients do not reject values added
+  to the API later ([41ea974]).
+- Do not run a tool call that the client cancels before its handler starts.
+  A request signal that had already aborted was not passed on, so the call
+  still reached the portal, and `run_builder_script` could start a script that
+  nobody waited for ([5daa233]).
+- Accept the `toolsets`, `enabled_tools` and `disabled_tools` query parameters.
+  They were checked against an empty list of allowed values, so any value was
+  rejected and the session was not created. They now accept the same values as
+  the `X-Mcp-Toolsets`, `X-Mcp-Enabled-Tools` and `X-Mcp-Disabled-Tools`
+  headers ([f54d135]).
+- Limit the tools of a session to the toolsets in the `toolsets` query
+  parameter or the `X-Mcp-Toolsets` header. When the request did not set
+  enabled tools, every tool of the global configuration was added back. Also,
+  a requested toolset no longer brings back tools disabled in
+  `DOCSPACE_DISABLED_TOOLS`, which HTTP sessions did not respect even without
+  request settings. Both regressed in version 3.1.0 ([cabffba]).
+- Accept `all` in the `toolsets` query parameter and the `X-Mcp-Toolsets`
+  header whatever toolsets the global configuration enables. It now includes
+  every toolset available globally. Before, it was rejected and the session
+  was not created unless `DOCSPACE_TOOLSETS` was `all` ([fcbdf2f]).
+- Pass the `culture` option of the `set_room_security` tool to ONLYOFFICE Apps,
+  so the invitation email uses the requested language rather than the language
+  of each recipient. The tool accepted the option but never sent it. Its
+  description now gives the expected format, such as `en-US` ([7e5e282]).
+- Send `Templates` instead of `Template` in the `searchArea` filter of the
+  `get_rooms_folder` tool. ONLYOFFICE Apps rejected `Template`, so room
+  templates could not be listed. The filter now describes each search area.
+  The `searchArea` filter of `get_folder_content` accepts the same values, and
+  also `Forms` and `FormTemplates` ([84df380]).
+- Accept a repeated `initialize` request on the same connection instead of
+  rejecting it with "Client capabilities are locked", which broke clients that
+  retry the handshake, such as the ONLYOFFICE AI plugin started through `npx`
+  ([03e75ee]).
 - Mark the `move_batch_items` tool as destructive. Moving removes items from
   their folder and gives them the access rights of the destination room, so it
-  is not an additive update ([934c895]).
+  is not an additive update ([8b58db4]).
 - Mark the `copy_batch_items`, `move_batch_items` and `upload_file` tools as
   open-world, since each one can place files in a public room that is available
   without signing in ([a398d20]).
@@ -408,19 +527,41 @@ There are no noticeable changes in version [3.0.1].
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
-[934c895]: https://github.com/onlyoffice/docspace-mcp/commit/934c89530a6bfff80980f93bb0bce30d8d58aaca/
-[07a4fa8]: https://github.com/onlyoffice/docspace-mcp/commit/07a4fa87d0124a904bc7729556a21d637822517b/
-[b85f489]: https://github.com/onlyoffice/docspace-mcp/commit/b85f489d4c57751046816c5d43e430a5a2146542/
-[2957e91]: https://github.com/onlyoffice/docspace-mcp/commit/2957e91658789c52b04f60eee0de04feeaa9e69d/
-[f8f48ee]: https://github.com/onlyoffice/docspace-mcp/commit/f8f48ee08ff4c0a31c7c4856aec5f2db6d1985fa/
-[02a41d7]: https://github.com/onlyoffice/docspace-mcp/commit/02a41d7e286fe4760f758c453bbd50d297af47a5/
-[cba703e]: https://github.com/onlyoffice/docspace-mcp/commit/cba703e4f0261c5c54d965cde4b601628af7727f/
+[8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/
+[803c1a4]: https://github.com/onlyoffice/docspace-mcp/commit/803c1a4149f6ac4a935f3c236efbfacbdaded2af/
+[f385096]: https://github.com/onlyoffice/docspace-mcp/commit/f3850965931c9e0d6df6b14aa48ef3bc310ede32/
+[b4836b9]: https://github.com/onlyoffice/docspace-mcp/commit/b4836b9335a4fa5cd65532c47a3e2931c5f0c584/
+[03e75ee]: https://github.com/onlyoffice/docspace-mcp/commit/03e75ee41bb831d3f164979cfd847f858caac999/
+[e793918]: https://github.com/onlyoffice/docspace-mcp/commit/e793918192c328ae1b961029650e2c8635323982/
+[84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/
+[fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/
+[7e5e282]: https://github.com/onlyoffice/docspace-mcp/commit/7e5e2827986e6f7b224ba8c53715492fd9d59748/
+[cabffba]: https://github.com/onlyoffice/docspace-mcp/commit/cabffba6ac858db68f87e00828edc018acee5c47/
+[f54d135]: https://github.com/onlyoffice/docspace-mcp/commit/f54d1355b6cfa1e42705a7ee344631750e03d150/
+[3dbe135]: https://github.com/onlyoffice/docspace-mcp/commit/3dbe1355b347ec374c8a23a3ddc06ca584998e23/
+[5daa233]: https://github.com/onlyoffice/docspace-mcp/commit/5daa233e91eed96575829148e3e1de141381dad2/
+[e4b1fd9]: https://github.com/onlyoffice/docspace-mcp/commit/e4b1fd9e4c287bff61a0e03bac75392c1b2cfe07/
+[6b23e2e]: https://github.com/onlyoffice/docspace-mcp/commit/6b23e2e7d3c3ca0b4c21d43ad88e67c47f17c3d9/
+[8f42745]: https://github.com/onlyoffice/docspace-mcp/commit/8f42745b20805e9913727e5e492098367012d19f/
+[cca18f4]: https://github.com/onlyoffice/docspace-mcp/commit/cca18f404ca34909a9af6a2a393607f2e5ee24e6/
+[41ea974]: https://github.com/onlyoffice/docspace-mcp/commit/41ea974dac25f184ac8cd3e7cd79da126f384dac/
+[050e932]: https://github.com/onlyoffice/docspace-mcp/commit/050e932c620bfa957781bd964ddde392ecd4d457/
+[5edb220]: https://github.com/onlyoffice/docspace-mcp/commit/5edb2208b5d48620d5674f227422e0806536ce5c/
+[19d74f0]: https://github.com/onlyoffice/docspace-mcp/commit/19d74f00f521210e01155cf310a35ab9ea6fb6ea/
+[932fe9e]: https://github.com/onlyoffice/docspace-mcp/commit/932fe9e55c296c9adbcfb6280279c7a5edf20d90/
+[69cd570]: https://github.com/onlyoffice/docspace-mcp/commit/69cd570f555d9e74843a946489852e4b8e46b99d/
 [bac7e04]: https://github.com/onlyoffice/docspace-mcp/commit/bac7e04dd1fda09c8db7e23c3c36973511df5ea9/
 [35af45a]: https://github.com/onlyoffice/docspace-mcp/commit/35af45aaaf92a6e09e804bfea2831f9149eed164/
 [8204500]: https://github.com/onlyoffice/docspace-mcp/commit/8204500712da4785b5764a36e7b670df8832b8bd/
 [a1cdc95]: https://github.com/onlyoffice/docspace-mcp/commit/a1cdc957e4b82dcf2f38df38c7ff8e02e6bd1ca5/
 [084ab40]: https://github.com/onlyoffice/docspace-mcp/commit/084ab400bdd570002abb4dc6f03d1e33c6601ad9/
 [7444a56]: https://github.com/onlyoffice/docspace-mcp/commit/7444a56c8cc5b2d0693ab9f828425d731a71376a/
+[07a4fa8]: https://github.com/onlyoffice/docspace-mcp/commit/07a4fa87d0124a904bc7729556a21d637822517b/
+[b85f489]: https://github.com/onlyoffice/docspace-mcp/commit/b85f489d4c57751046816c5d43e430a5a2146542/
+[2957e91]: https://github.com/onlyoffice/docspace-mcp/commit/2957e91658789c52b04f60eee0de04feeaa9e69d/
+[f8f48ee]: https://github.com/onlyoffice/docspace-mcp/commit/f8f48ee08ff4c0a31c7c4856aec5f2db6d1985fa/
+[02a41d7]: https://github.com/onlyoffice/docspace-mcp/commit/02a41d7e286fe4760f758c453bbd50d297af47a5/
+[cba703e]: https://github.com/onlyoffice/docspace-mcp/commit/cba703e4f0261c5c54d965cde4b601628af7727f/
 [b9551bb]: https://github.com/onlyoffice/docspace-mcp/commit/b9551bb7a3c8597178d260c5db2905b21fcce7c3/
 [d0d74ce]: https://github.com/onlyoffice/docspace-mcp/commit/d0d74ce1bbf46be2850e6d41b049b7e53583f859/
 [cd38376]: https://github.com/onlyoffice/docspace-mcp/commit/cd3837673680c79bea998ec287cceee07729a91f/

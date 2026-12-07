@@ -9,7 +9,9 @@ import * as z from "zod"
 import type * as apiCore from "../api/core.ts"
 import * as core from "../api/core.ts"
 import type * as apiExtra from "../api/extra.ts"
+import * as officeApi from "../office-api.ts"
 import * as errors from "../util/errors.ts"
+import * as utilLocal from "../util/local.ts"
 import type * as mcp from "../util/mcp.ts"
 import * as r from "../util/result.ts"
 import {unionToEnum} from "../util/zod.ts"
@@ -21,77 +23,100 @@ const CallToolInputSchema = z.object({
   input: z.looseObject({}).optional().describe("The value that corresponds to the input schema of the tool."),
 })
 
-const CallToolInputJsonSchema = z.toJSONSchema(CallToolInputSchema)
+const CallToolInputJsonSchema = z.toJSONSchema(CallToolInputSchema, {io: "input"})
 
 const GetToolInputSchemaInputSchema = z.object({
   tool: z.string().describe("The name of the tool to get input schema for."),
 })
 
-const GetToolInputSchemaInputJsonSchema = z.toJSONSchema(GetToolInputSchemaInputSchema)
+const GetToolInputSchemaInputJsonSchema = z.toJSONSchema(GetToolInputSchemaInputSchema, {io: "input"})
 
 const GetToolOutputSchemaInputSchema = z.object({
   tool: z.string().describe("The name of the tool to get output schema for."),
 })
 
-const GetToolOutputSchemaInputJsonSchema = z.toJSONSchema(GetToolOutputSchemaInputSchema)
+const GetToolOutputSchemaInputJsonSchema = z.toJSONSchema(GetToolOutputSchemaInputSchema, {io: "input"})
 
 const ListToolsInputSchema = z.object({
   toolset: z.string().describe("The name of the toolset to list tools from."),
 })
 
-const ListToolsInputJsonSchema = z.toJSONSchema(ListToolsInputSchema)
+const ListToolsInputJsonSchema = z.toJSONSchema(ListToolsInputSchema, {io: "input"})
 
-const RoomInvitationAccessSchema = z.union([
-  z.literal(0).describe("None. No access to the room."),
-  z.literal(2).describe("Viewer. File viewing."),
-  z.literal(5).describe("Reviewer. Operations with existing files: viewing, reviewing, commenting."),
-  z.literal(6).describe("Commenter. Operations with existing files: viewing, commenting."),
-  z.literal(7).describe("Form filler. Form fillers can fill out forms and view only their completed/started forms within the Complete and In Process folders."),
-  z.literal(9).describe("Room manager (Paid). Room managers can manage the assigned rooms, invite new users and assign roles below their level."),
-  z.literal(10).describe("Editor. Operations with existing files: viewing, editing, form filling, reviewing, commenting."),
-  z.literal(11).describe("Content creator. Content creators can create and edit files in the room, but can't manage users, or access settings."),
+const RoomAccessLevels = {
+  0: "None",
+  2: "Viewer",
+  5: "Reviewer",
+  6: "Commenter",
+  7: "Form filler",
+  9: "Room manager",
+  10: "Editor",
+  11: "Content creator",
+} as const
+
+type RoomAccessLevel = keyof typeof RoomAccessLevels
+
+type RoomAccessDescriptions = Partial<Record<RoomAccessLevel, string>>
+
+const DefaultRoomAccessDescriptions: Record<RoomAccessLevel, string> = {
+  0: "No access to the room.",
+  2: "File viewing.",
+  5: "Operations with existing files: viewing, reviewing, commenting.",
+  6: "Operations with existing files: viewing, commenting.",
+  7: "Operations with existing files: viewing, form filling, reviewing, commenting.",
+  9: "Room managers can manage the assigned rooms, invite new users and assign roles below their level.",
+  10: "Operations with existing files: viewing, editing, form filling, reviewing, commenting.",
+  11: "Content creators can create and edit files in the room, but can't manage users, or access settings.",
+}
+
+const FormFillingRoomAccessDescriptions: RoomAccessDescriptions = {
+  7: "Form fillers can fill out forms and view only their completed/started forms within the Complete and In Process folders.",
+  9: "Room admins can create and manage rooms, invite new users and assign roles of room admin or lower. Room admins can upload forms to the space and have full access to the Complete and In Process folders.",
+  11: "Users can upload forms to the space and have full access to the Complete and In Process folders.",
+}
+
+type RoomAccessLiterals = [z.ZodLiteral<RoomAccessLevel>, z.ZodLiteral<RoomAccessLevel>, ...z.ZodLiteral<RoomAccessLevel>[]]
+
+const RoomAccessLevelSchema = z.union(
+  Object.entries(RoomAccessLevels).map(([k, n]) => z.literal(Number(k) as RoomAccessLevel).describe(n)) as RoomAccessLiterals,
+)
+
+function roomInvitationAccessSchema(a: RoomAccessLevel[], d: RoomAccessDescriptions = {}) {
+  const o = a.map((l) => z.literal(l).describe(`${RoomAccessLevels[l]}. ${d[l] ?? DefaultRoomAccessDescriptions[l]}`))
+  return z.union(o as RoomAccessLiterals)
+}
+
+const RoomInvitationAccessSchema = roomInvitationAccessSchema([0, 2, 5, 6, 7, 9, 10, 11])
+
+const FormFillingRoomInvitationAccessSchema = roomInvitationAccessSchema([7, 9, 11], FormFillingRoomAccessDescriptions)
+
+const CollaborationRoomInvitationAccessSchema = roomInvitationAccessSchema([2, 9, 10, 11])
+
+const CustomRoomInvitationAccessSchema = roomInvitationAccessSchema([2, 5, 6, 9, 10, 11])
+
+const PublicRoomInvitationAccessSchema = roomInvitationAccessSchema([9, 11])
+
+const VirtualDataRoomInvitationAccessSchema = roomInvitationAccessSchema([2, 7, 9, 10, 11])
+
+const RoomsSearchAreaSchema = z.union([
+  z.literal("Active").describe("The rooms in use, except private rooms."),
+  z.literal("Archive").describe("The archived rooms, including archived form spaces."),
+  z.literal("Any").describe("All rooms in use and archived, including form spaces and AI agents."),
+  z.literal("RecentByLinks").describe("The rooms recently opened by links."),
+  z.literal("Templates").describe("The room templates."),
+  z.literal("Forms").describe("The form spaces of the Forms app (room type 1). They are not listed in Active."),
+  z.literal("FormTemplates").describe("The form space templates."),
 ])
 
-const FormFillingRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[4],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
-
-const CollaborationRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[1],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[6],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
-
-const CustomRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[1],
-  RoomInvitationAccessSchema._zod.def.options[2],
-  RoomInvitationAccessSchema._zod.def.options[3],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[6],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
-
-const PublicRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
-
-const VirtualDataRoomInvitationAccessSchema = z.union([
-  RoomInvitationAccessSchema._zod.def.options[1],
-  RoomInvitationAccessSchema._zod.def.options[4],
-  RoomInvitationAccessSchema._zod.def.options[5],
-  RoomInvitationAccessSchema._zod.def.options[6],
-  RoomInvitationAccessSchema._zod.def.options[7],
-])
+const GetRoomsFolderFiltersSchema = core.GetRoomsFolderFiltersSchema.extend({
+  searchArea: unionToEnum(RoomsSearchAreaSchema, "The section to list rooms from. Defaults to Active.").optional(),
+})
 
 const ArchiveRoomInputSchema = z.object({
   roomId: z.number().describe("The ID of the room to archive."),
 })
 
-const ArchiveRoomInputJsonSchema = z.toJSONSchema(ArchiveRoomInputSchema)
+const ArchiveRoomInputJsonSchema = z.toJSONSchema(ArchiveRoomInputSchema, {io: "input"})
 
 const CopyBatchItemsInputSchema = z.object({
   folderIds: z.
@@ -114,7 +139,7 @@ const CopyBatchItemsInputSchema = z.object({
     describe("The ID of the destination folder to copy the items to."),
 })
 
-const CopyBatchItemsInputJsonSchema = z.toJSONSchema(CopyBatchItemsInputSchema)
+const CopyBatchItemsInputJsonSchema = z.toJSONSchema(CopyBatchItemsInputSchema, {io: "input"})
 
 const CreateFolderInputSchema = z.object({
   parentId: z.number().describe("The ID of the room or folder to create the folder in."),
@@ -122,7 +147,7 @@ const CreateFolderInputSchema = z.object({
   filters: core.CreateFolderFiltersSchema.describe("The filters to apply to the folder creation. Use them to reduce the size of the response."),
 })
 
-const CreateFolderInputJsonSchema = z.toJSONSchema(CreateFolderInputSchema)
+const CreateFolderInputJsonSchema = z.toJSONSchema(CreateFolderInputSchema, {io: "input"})
 
 const CreateFolderOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FolderDtoSchema.describe("The created folder information."),
@@ -133,10 +158,11 @@ const CreateFolderOutputJsonSchema = z.toJSONSchema(CreateFolderOutputSchema)
 const CreateRoomInputSchema = z.object({
   title: z.string().describe("The title of the room to create."),
   roomType: unionToEnum(core.RoomTypeSchema, "The type of the room to create.").optional().default(6),
+  saveFormAsXLSX: z.boolean().optional().describe("Form spaces (room type 1) only. Whether to also collect the results of filled forms into an XLSX spreadsheet in the form space. Defaults to true."),
   filters: core.CreateRoomFiltersSchema.describe("The filters to apply to the room creation."),
 })
 
-const CreateRoomInputJsonSchema = z.toJSONSchema(CreateRoomInputSchema)
+const CreateRoomInputJsonSchema = z.toJSONSchema(CreateRoomInputSchema, {io: "input"})
 
 const CreateRoomOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FolderContentDtoSchema.describe("The contents of the created room."),
@@ -148,25 +174,30 @@ const DeleteFileInputSchema = z.object({
   fileId: z.number().describe("The ID of the file to delete."),
 })
 
-const DeleteFileInputJsonSchema = z.toJSONSchema(DeleteFileInputSchema)
+const DeleteFileInputJsonSchema = z.toJSONSchema(DeleteFileInputSchema, {io: "input"})
 
 const DeleteFolderInputSchema = z.object({
   folderId: z.number().describe("The ID of the folder to delete."),
 })
 
-const DeleteFolderInputJsonSchema = z.toJSONSchema(DeleteFolderInputSchema)
+const DeleteFolderInputJsonSchema = z.toJSONSchema(DeleteFolderInputSchema, {io: "input"})
+
+const downloadTextDefaultLimit = 100_000
+const downloadTextMaxLimit = 500_000
 
 const DownloadFileAsTextInputSchema = z.object({
   fileId: z.number().describe("The ID of the file to download as text."),
+  offset: z.number().int().min(0).optional().describe("The character offset to start reading from. Defaults to 0."),
+  limit: z.number().int().min(1).max(downloadTextMaxLimit).optional().describe(`The maximum number of characters to return. Defaults to ${downloadTextDefaultLimit}. If the text is truncated, the response ends with a note on how to read the rest.`),
 })
 
-const DownloadFileAsTextInputJsonSchema = z.toJSONSchema(DownloadFileAsTextInputSchema)
+const DownloadFileAsTextInputJsonSchema = z.toJSONSchema(DownloadFileAsTextInputSchema, {io: "input"})
 
 const GetAllPeopleInputSchema = z.object({
   filters: core.GetFullByFilterFiltersSchema.describe("The filters to apply to the list of people. Use them to reduce the size of the response."),
 })
 
-const GetAllPeopleInputJsonSchema = z.toJSONSchema(GetAllPeopleInputSchema)
+const GetAllPeopleInputJsonSchema = z.toJSONSchema(GetAllPeopleInputSchema, {io: "input"})
 
 const GetAllPeopleOutputSchema = core.SuccessApiResponseSchema.extend({
   response: z.array(core.EmployeeDtoSchema),
@@ -179,7 +210,7 @@ const GetFileInfoInputSchema = z.object({
   filters: core.GetFileInfoFiltersSchema.describe("The filters to apply to the file info. Use them to reduce the size of the response."),
 })
 
-const GetFileInfoInputJsonSchema = z.toJSONSchema(GetFileInfoInputSchema)
+const GetFileInfoInputJsonSchema = z.toJSONSchema(GetFileInfoInputSchema, {io: "input"})
 
 const GetFileInfoOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FileDtoSchema.describe("The file information."),
@@ -192,7 +223,7 @@ const GetFolderContentInputSchema = z.object({
   filters: core.GetFolderFiltersSchema.describe("The filters to apply to the contents of the folder. Use them to reduce the size of the response."),
 })
 
-const GetFolderContentInputJsonSchema = z.toJSONSchema(GetFolderContentInputSchema)
+const GetFolderContentInputJsonSchema = z.toJSONSchema(GetFolderContentInputSchema, {io: "input"})
 
 const GetFolderContentOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FolderContentDtoSchema.describe("The contents of the folder."),
@@ -205,7 +236,7 @@ const GetFolderInfoInputSchema = z.object({
   filters: core.GetFolderInfoFiltersSchema.describe("The filters to apply to the folder info. Use them to reduce the size of the response."),
 })
 
-const GetFolderInfoInputJsonSchema = z.toJSONSchema(GetFolderInfoInputSchema)
+const GetFolderInfoInputJsonSchema = z.toJSONSchema(GetFolderInfoInputSchema, {io: "input"})
 
 const GetFolderInfoOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FolderDtoSchema.describe("The folder information."),
@@ -214,29 +245,38 @@ const GetFolderInfoOutputSchema = core.SuccessApiResponseSchema.extend({
 const GetFolderInfoOutputJsonSchema = z.toJSONSchema(GetFolderInfoOutputSchema)
 
 const GetMyFolderInputSchema = z.object({
-  filters: core.GetMyFolderFiltersSchema.describe("The filters to apply to the My Documents folder. Use them to reduce the size of the response."),
+  filters: core.GetMyFolderFiltersSchema.describe("The filters to apply to the 'Files' folder (formerly 'My Documents'). Use them to reduce the size of the response."),
 })
 
-const GetMyFolderInputJsonSchema = z.toJSONSchema(GetMyFolderInputSchema)
+const GetMyFolderInputJsonSchema = z.toJSONSchema(GetMyFolderInputSchema, {io: "input"})
 
 const GetMyFolderOutputSchema = core.SuccessApiResponseSchema.extend({
-  response: core.FolderContentDtoSchema.describe("The contents of the My Documents folder."),
+  response: core.FolderContentDtoSchema.describe("The contents of the 'Files' folder (formerly 'My Documents')."),
 })
 
 const GetMyFolderOutputJsonSchema = z.toJSONSchema(GetMyFolderOutputSchema)
+
+const GetOfficeApiReferenceInputSchema = z.object({
+  editor: z.enum(officeApi.editors).describe("The editor whose API to look up: document, spreadsheet, presentation, form for the form fields of a document or a PDF form, or pdf."),
+  query: z.string().optional().describe("Words to look for in the names and descriptions of classes, methods and enumerations, such as \"watermark\" or \"table border\". Use it to find out what to get with class and method."),
+  class: z.string().optional().describe("The name of a class or an enumeration to get, such as ApiParagraph or Drawing. Without method, returns the description of the class and the list of its methods."),
+  method: z.string().optional().describe("The name of a method of the class to get, such as AddText. Returns its syntax, parameters, return value and an example."),
+})
+
+const GetOfficeApiReferenceInputJsonSchema = z.toJSONSchema(GetOfficeApiReferenceInputSchema, {io: "input"})
 
 const GetRoomAccessLevelsInputSchema = z.object({
   roomId: z.number().describe("The ID of the room to get the invitation access for."),
 })
 
-const GetRoomAccessLevelsInputJsonSchema = z.toJSONSchema(GetRoomAccessLevelsInputSchema)
+const GetRoomAccessLevelsInputJsonSchema = z.toJSONSchema(GetRoomAccessLevelsInputSchema, {io: "input"})
 
 const GetRoomInfoInputSchema = z.object({
   roomId: z.number().describe("The ID of the room to get info for."),
   filters: core.GetRoomInfoFiltersSchema.describe("The filters to apply to the room info."),
 })
 
-const GetRoomInfoInputJsonSchema = z.toJSONSchema(GetRoomInfoInputSchema)
+const GetRoomInfoInputJsonSchema = z.toJSONSchema(GetRoomInfoInputSchema, {io: "input"})
 
 const GetRoomInfoOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FolderDtoSchema.describe("The room information."),
@@ -249,7 +289,7 @@ const GetRoomSecurityInfoInputSchema = z.object({
   filters: core.GetRoomSecurityFiltersSchema.describe("The filters to apply to the room security info."),
 })
 
-const GetRoomSecurityInfoInputJsonSchema = z.toJSONSchema(GetRoomSecurityInfoInputSchema)
+const GetRoomSecurityInfoInputJsonSchema = z.toJSONSchema(GetRoomSecurityInfoInputSchema, {io: "input"})
 
 const GetRoomSecurityInfoOutputSchema = core.SuccessApiResponseSchema.extend({
   response: z.array(core.FileShareDtoSchema).describe("The room security information."),
@@ -258,10 +298,10 @@ const GetRoomSecurityInfoOutputSchema = core.SuccessApiResponseSchema.extend({
 const GetRoomSecurityInfoOutputJsonSchema = z.toJSONSchema(GetRoomSecurityInfoOutputSchema)
 
 const GetRoomsFolderInputSchema = z.object({
-  filters: core.GetRoomsFolderFiltersSchema.describe("The filters to apply to the rooms folder."),
+  filters: GetRoomsFolderFiltersSchema.describe("The filters to apply to the rooms folder."),
 })
 
-const GetRoomsFolderInputJsonSchema = z.toJSONSchema(GetRoomsFolderInputSchema)
+const GetRoomsFolderInputJsonSchema = z.toJSONSchema(GetRoomsFolderInputSchema, {io: "input"})
 
 const GetRoomsFolderOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FolderContentDtoSchema.describe("The contents of the rooms folder."),
@@ -290,7 +330,7 @@ const MoveBatchItemsInputSchema = z.object({
     describe("The ID of the destination folder to move the items to."),
 })
 
-const MoveBatchItemsInputJsonSchema = z.toJSONSchema(MoveBatchItemsInputSchema)
+const MoveBatchItemsInputJsonSchema = z.toJSONSchema(MoveBatchItemsInputSchema, {io: "input"})
 
 const RenameFolderInputSchema = z.object({
   folderId: z.number().describe("The ID of the folder to rename."),
@@ -298,13 +338,88 @@ const RenameFolderInputSchema = z.object({
   filters: core.RenameFolderFiltersSchema.describe("The filters to apply to the folder renaming. Use them to reduce the size of the response."),
 })
 
-const RenameFolderInputJsonSchema = z.toJSONSchema(RenameFolderInputSchema)
+const RenameFolderInputJsonSchema = z.toJSONSchema(RenameFolderInputSchema, {io: "input"})
 
 const RenameFolderOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FolderDtoSchema.describe("The renamed folder information."),
 })
 
 const RenameFolderOutputJsonSchema = z.toJSONSchema(RenameFolderOutputSchema)
+
+// The saved files come from the operation status, which the shared poller
+// requests for all operations at once, so the fields are picked here instead
+// of being passed to the server.
+const RunBuilderScriptFileFieldSchema = z.union([
+  ...core.FileDtoFieldSchema.options,
+  z.literal("version").describe("The file version."),
+  z.literal("webUrl").describe("The Web URL link to the file."),
+  z.literal("viewUrl").describe("The URL link to download the file."),
+  z.literal("contentLength").describe("The content length of the file."),
+])
+
+const RunBuilderScriptInputSchema = z.object({
+  script: z.string().describe([
+    "The ONLYOFFICE Document Builder script to run, written in JavaScript against the Office JavaScript API (Api.GetDocument(), Api.CreateParagraph() and so on).",
+    "Start it with builder.CreateFile(\"docx\") to make a new document (or \"xlsx\", \"pptx\", \"pdf\"), or with builder.OpenFile(\"<file ID>\") to open a portal file by its ID; addresses and http or https URLs are refused.",
+    "Save each result with builder.SaveFile(\"<format>\", \"<name with extension>\") and finish with builder.CloseFile().",
+    "Every builder.* call has to be on its own line; a script that puts them on one line saves nothing.",
+    "OpenFile and SaveFile may be called at most 20 times each.",
+    "Take the signatures of the methods it calls from the get_office_api_reference tool, not from memory: parameters change between versions, and an error raised by the script is reported without details.",
+  ].join(" ")),
+  folderId: z.number().optional().describe("The ID of the folder to save the produced files that are not listed in outputs to. Required when the script creates a file instead of opening one; otherwise the files are saved to the folder of the opened file."),
+  outputs: z.
+    record(
+      z.string(),
+      z.object({
+        fileId: z.number().optional().describe("The ID of the file to store the result in as a new version. The result has to be in the format of that file. Do not combine with folderId and title."),
+        folderId: z.number().optional().describe("The ID of the folder to save the result to as a new file."),
+        title: z.string().optional().describe("The title of the new file, when it has to differ from the name passed to SaveFile. Only with folderId."),
+      }).
+        refine(
+          (o) => (o.fileId === undefined) !== (o.folderId === undefined),
+          {
+            message: "Exactly one of fileId and folderId must be provided.",
+          },
+        ).
+        refine(
+          (o) => o.title === undefined || o.folderId !== undefined,
+          {
+            message: "Title can only be provided with folderId.",
+            path: ["title"],
+          },
+        ),
+    ).
+    optional().
+    describe("Destinations of the produced files, keyed by the name passed to builder.SaveFile. Each entry names exactly one of fileId and folderId."),
+  argument: z.
+    record(z.string(), z.unknown()).
+    optional().
+    describe("Values the script reads through the global Argument object, such as Argument.title. Must not contain http or https URLs."),
+  filters: z.
+    object({
+      fields: z.array(unionToEnum(RunBuilderScriptFileFieldSchema, "The fields of the saved files to include in the response.")),
+    }).
+    optional().
+    default({fields: ["id", "title", "version", "webUrl", "folderId"]}).
+    describe("The filters to apply to the saved files. Without them, each file has only its id, title, version, webUrl and folderId."),
+})
+
+const RunBuilderScriptInputJsonSchema = z.toJSONSchema(RunBuilderScriptInputSchema, {io: "input"})
+
+const RunBuilderScriptOutputSchema = z.object({
+  files: z.
+    array(
+      core.FileDtoSchema.extend({
+        version: z.number().optional().describe("The file version."),
+        webUrl: z.string().optional().describe("The Web URL link to the file."),
+        viewUrl: z.string().optional().describe("The URL link to download the file."),
+        contentLength: z.string().optional().describe("The content length of the file."),
+      }),
+    ).
+    describe("The files saved by the script, with only the fields asked for in filters."),
+})
+
+const RunBuilderScriptOutputJsonSchema = z.toJSONSchema(RunBuilderScriptOutputSchema)
 
 const SetRoomSecurityInputSchema = z.object({
   roomId: z.
@@ -322,7 +437,7 @@ const SetRoomSecurityInputSchema = z.object({
             string().
             optional().
             describe("The email of the user to invite or remove. Mutually exclusive with User ID."),
-          access: unionToEnum(RoomInvitationAccessSchema, "The access level to grant to the user. May vary depending on the type of room.").
+          access: unionToEnum(RoomAccessLevelSchema, "The access level to grant to the user. The available levels and their descriptions depend on the type of room. Get them with the get_room_access_levels tool.").
             optional(),
         }).
         describe("The invitation or removal of a user. Must contain either User ID or User Email.").
@@ -346,11 +461,11 @@ const SetRoomSecurityInputSchema = z.object({
   culture: z.
     string().
     optional().
-    describe("The languages to use for the invitation."),
+    describe("The language of the invitation email, as a portal culture name such as en-US. If omitted, each email is sent in the language of its recipient."),
   filters: core.SetRoomSecurityFiltersSchema.describe("The filters to apply to the room security info."),
 })
 
-const SetRoomSecurityInputJsonSchema = z.toJSONSchema(SetRoomSecurityInputSchema)
+const SetRoomSecurityInputJsonSchema = z.toJSONSchema(SetRoomSecurityInputSchema, {io: "input"})
 
 const SetRoomSecurityOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.RoomSecurityDtoSchema.describe("The room security information after the operation."),
@@ -363,7 +478,7 @@ const UpdateFileInputSchema = z.object({
   title: z.string().describe("The new title of the file to set."),
 })
 
-const UpdateFileInputJsonSchema = z.toJSONSchema(UpdateFileInputSchema)
+const UpdateFileInputJsonSchema = z.toJSONSchema(UpdateFileInputSchema, {io: "input"})
 
 const UpdateFileOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FileDtoSchema.describe("The updated file information."),
@@ -374,10 +489,11 @@ const UpdateFileOutputJsonSchema = z.toJSONSchema(UpdateFileOutputSchema)
 const UpdateRoomInputSchema = z.object({
   roomId: z.number().describe("The ID of the room to update."),
   title: z.string().optional().describe("The new title of the room to set."),
+  saveFormAsXLSX: z.boolean().optional().describe("Form spaces (room type 1) only. Whether to also collect the results of filled forms into an XLSX spreadsheet in the form space."),
   filters: core.UpdateRoomFiltersSchema.describe("The filters to apply to the room update."),
 })
 
-const UpdateRoomInputJsonSchema = z.toJSONSchema(UpdateRoomInputSchema)
+const UpdateRoomInputJsonSchema = z.toJSONSchema(UpdateRoomInputSchema, {io: "input"})
 
 const UpdateRoomOutputSchema = core.SuccessApiResponseSchema.extend({
   response: core.FolderDtoSchema.describe("The updated room information."),
@@ -391,7 +507,26 @@ const UploadFileInputSchema = z.object({
   content: z.string().describe("The content of the file to upload."),
 })
 
-const UploadFileInputJsonSchema = z.toJSONSchema(UploadFileInputSchema)
+const UploadFileInputJsonSchema = z.toJSONSchema(UploadFileInputSchema, {io: "input"})
+
+const PrepareLocalUploadInputSchema = z.object({})
+
+const PrepareLocalUploadInputJsonSchema = z.toJSONSchema(PrepareLocalUploadInputSchema, {io: "input"})
+
+const PrepareLocalUploadOutputSchema = z.object({
+  fileId: z.string().describe("The ID to pass to upload_local_file."),
+  path: z.string().describe("The absolute path to save the file to, exactly as it is, without adding an extension."),
+})
+
+const PrepareLocalUploadOutputJsonSchema = z.toJSONSchema(PrepareLocalUploadOutputSchema)
+
+const UploadLocalFileInputSchema = z.object({
+  parentId: z.number().describe("The ID of the room or folder to upload the file to."),
+  fileId: z.string().describe("The file ID returned by prepare_local_upload. The file must be saved to the path returned with it first."),
+  filename: z.string().min(1).describe("The file name with an extension to give the uploaded file."),
+})
+
+const UploadLocalFileInputJsonSchema = z.toJSONSchema(UploadLocalFileInputSchema, {io: "input"})
 
 // todo: remove export
 export const metaTools = [
@@ -399,7 +534,7 @@ export const metaTools = [
     name: "list_toolsets",
     title: "List Toolsets",
     description: "This is a meta tool for listing available toolsets. Toolset is a set of available tools.",
-    inputSchema: z.toJSONSchema(z.object({})),
+    inputSchema: z.toJSONSchema(z.object({}), {io: "input"}),
     annotations: {
       title: "List Toolsets",
       readOnlyHint: true,
@@ -549,11 +684,61 @@ export const regularToolsets = [
           openWorldHint: true,
         },
       },
+      {
+        name: "prepare_local_upload",
+        title: "Prepare Local Upload",
+        description: "Reserve a local file path for one upload_local_file call. Save the file to the returned path exactly as it is, without adding an extension, then pass the returned fileId and the file name to upload_local_file. Call it before every upload: each path is used once. All paths are in the same directory.",
+        inputSchema: PrepareLocalUploadInputJsonSchema,
+        outputSchema: PrepareLocalUploadOutputJsonSchema,
+        annotations: {
+          title: "Prepare Local Upload",
+          readOnlyHint: false,
+          destructiveHint: false,
+          openWorldHint: false,
+        },
+      },
+      {
+        name: "upload_local_file",
+        title: "Upload Local File",
+        description: "Upload a file of any format, including binary, saved to the path that prepare_local_upload returned, under the given file name. The local file is removed once it is uploaded.",
+        inputSchema: UploadLocalFileInputJsonSchema,
+        annotations: {
+          title: "Upload Local File",
+          readOnlyHint: false,
+          destructiveHint: false,
+          openWorldHint: false,
+        },
+      },
+      {
+        name: "get_office_api_reference",
+        title: "Get Office API Reference",
+        description: "Look up the Office JavaScript API that run_builder_script scripts are written against. Use it before every run_builder_script call to check the methods the script uses, since the API changes between versions and remembered signatures may be outdated. Without class and query, returns an overview of the editor API with the list of its classes and enumerations; with query, finds classes, methods and enumerations; with class, returns the methods of a class or the values of an enumeration; with class and method, returns the syntax, parameters and an example of a method. The reference is read from api.onlyoffice.com.",
+        inputSchema: GetOfficeApiReferenceInputJsonSchema,
+        annotations: {
+          title: "Get Office API Reference",
+          readOnlyHint: true,
+          destructiveHint: false,
+          openWorldHint: true,
+        },
+      },
+      {
+        name: "run_builder_script",
+        title: "Run Builder Script",
+        description: "Run an ONLYOFFICE Document Builder script to create or edit documents, spreadsheets, presentations or PDFs, and wait for it to finish. The Office JavaScript API changes between versions (since 9.4.0, for example, Api.CreateTable takes rows before columns), so do not write the script from memory: look up every class and method it uses with the get_office_api_reference tool first. Returns the saved files in the files field; a file may get a different title than the name passed to builder.SaveFile when the folder already has a file with that name.",
+        inputSchema: RunBuilderScriptInputJsonSchema,
+        outputSchema: RunBuilderScriptOutputJsonSchema,
+        annotations: {
+          title: "Run Builder Script",
+          readOnlyHint: false,
+          destructiveHint: true,
+          openWorldHint: false,
+        },
+      },
     ],
   },
   {
     name: "folders",
-    description: "Operations for working with folders.",
+    description: "Operations for working with folders, including the 'Files' section (formerly 'My Documents').",
     tools: [
       {
         name: "create_folder",
@@ -622,7 +807,7 @@ export const regularToolsets = [
       {
         name: "get_my_folder",
         title: "Get Files Folder",
-        description: "Get the 'My Documents' folder.",
+        description: "Get the 'Files' folder (formerly 'My Documents').",
         inputSchema: GetMyFolderInputJsonSchema,
         outputSchema: GetMyFolderOutputJsonSchema,
         annotations: {
@@ -636,12 +821,12 @@ export const regularToolsets = [
   },
   {
     name: "rooms",
-    description: "Operations for working with rooms.",
+    description: "Operations for working with rooms, including form spaces of the Forms app (formerly Form Filling rooms, room type 1), where people fill out PDF forms and their responses are collected.",
     tools: [
       {
         name: "create_room",
         title: "Create Room",
-        description: "Create a room.",
+        description: "Create a room. To create a form space of the Forms app, set roomType to 1.",
         inputSchema: CreateRoomInputJsonSchema,
         outputSchema: CreateRoomOutputJsonSchema,
         annotations: {
@@ -667,7 +852,7 @@ export const regularToolsets = [
       {
         name: "update_room",
         title: "Update Room",
-        description: "Rename a room by setting a new title. Only the title can be changed; use set_room_security to change access rights and archive_room to archive the room.",
+        description: "Rename a room by setting a new title, or change whether a form space collects the results of filled forms into an XLSX spreadsheet. Use set_room_security to change access rights and archive_room to archive the room.",
         inputSchema: UpdateRoomInputJsonSchema,
         outputSchema: UpdateRoomOutputJsonSchema,
         annotations: {
@@ -718,7 +903,7 @@ export const regularToolsets = [
       {
         name: "get_rooms_folder",
         title: "Get Rooms Folder",
-        description: "Get the 'Rooms' folder.",
+        description: "Get the 'Rooms' folder. Form spaces of the Forms app are listed only with searchArea set to Forms.",
         inputSchema: GetRoomsFolderInputJsonSchema,
         outputSchema: GetRoomsFolderOutputJsonSchema,
         annotations: {
@@ -732,7 +917,7 @@ export const regularToolsets = [
         name: "get_room_types",
         title: "Get Room Types",
         description: "Get a list of available room types.",
-        inputSchema: z.toJSONSchema(z.object({})),
+        inputSchema: z.toJSONSchema(z.object({}), {io: "input"}),
         annotations: {
           title: "Get Room Types",
           readOnlyHint: true,
@@ -776,9 +961,9 @@ export const regularToolsets = [
 ] as mcp.Toolset[]
 
 const regularTools = (() => {
-  let a: mcp.Tool[] = []
+  const a: mcp.Tool[] = []
 
-  for (let t of regularToolsets) {
+  for (const t of regularToolsets) {
     a.push(...t.tools)
   }
 
@@ -794,6 +979,8 @@ export type ServerConfig = {
   resolver: apiExtra.Resolver
   uploader: apiExtra.Uploader
   fileOperationCaller: apiExtra.FileOperationCaller
+  officeApiReference: officeApi.Reference
+  localDirectory: utilLocal.LocalDirectoryConfig
 }
 
 export type ServerElicitation = {
@@ -830,17 +1017,21 @@ export class Server {
     get_folder_content: this.handleGetFolderContent.bind(this),
     get_folder_info: this.handleGetFolderInfo.bind(this),
     get_my_folder: this.handleGetMyFolder.bind(this),
+    get_office_api_reference: this.handleGetOfficeApiReference.bind(this),
     get_room_access_levels: this.handleGetRoomAccessLevels.bind(this),
     get_room_info: this.handleGetRoomInfo.bind(this),
     get_room_security_info: this.handleGetRoomSecurityInfo.bind(this),
     get_room_types: this.handleGetRoomTypes.bind(this),
     get_rooms_folder: this.handleGetRoomsFolder.bind(this),
     move_batch_items: this.handleMoveBatchItems.bind(this),
+    prepare_local_upload: this.handlePrepareLocalUpload.bind(this),
     rename_folder: this.handleRenameFolder.bind(this),
+    run_builder_script: this.handleRunBuilderScript.bind(this),
     set_room_security: this.handleSetRoomSecurity.bind(this),
     update_file: this.handleUpdateFile.bind(this),
     update_room: this.handleUpdateRoom.bind(this),
     upload_file: this.handleUploadFile.bind(this),
+    upload_local_file: this.handleUploadLocalFile.bind(this),
   }
 
   private dynamic: boolean
@@ -852,19 +1043,25 @@ export class Server {
   private resolver: apiExtra.Resolver
   private uploader: apiExtra.Uploader
   private fileOperationCaller: apiExtra.FileOperationCaller
+  private officeApiReference: officeApi.Reference
+  private localDirectory: utilLocal.LocalDirectory
 
   constructor(config: ServerConfig) {
     this.dynamic = config.dynamic
 
-    for (let x of regularToolsets) {
-      let y: mcp.Toolset = {
+    for (const x of regularToolsets) {
+      const y: mcp.Toolset = {
         name: x.name,
         description: x.description,
         tools: [],
       }
 
-      for (let a of x.tools) {
-        for (let b of config.tools) {
+      for (const a of x.tools) {
+        if (!config.localDirectory.path && localTools.includes(a.name)) {
+          continue
+        }
+
+        for (const b of config.tools) {
           if (a.name === b) {
             y.tools.push(a)
             break
@@ -878,10 +1075,10 @@ export class Server {
       }
     }
 
-    for (let x of Object.keys(this.callRegularToolHandlers)) {
+    for (const x of Object.keys(this.callRegularToolHandlers)) {
       let f = false
 
-      for (let y of this.regularTools) {
+      for (const y of this.regularTools) {
         if (x === y.name) {
           f = true
           break
@@ -898,10 +1095,12 @@ export class Server {
     this.resolver = config.resolver
     this.uploader = config.uploader
     this.fileOperationCaller = config.fileOperationCaller
+    this.officeApiReference = config.officeApiReference
+    this.localDirectory = new utilLocal.LocalDirectory(config.localDirectory)
   }
 
   router(): mcp.Router {
-    let r: mcp.Router = {
+    const r: mcp.Router = {
       capabilities: {
         tools: {},
       },
@@ -933,7 +1132,7 @@ export class Server {
   }
 
   private async handleMetaCallTool(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let h = this.callMetaToolHandlers[req.params.name]
+    const h = this.callMetaToolHandlers[req.params.name]
     if (!h) {
       return fromError(new Error(`Tool ${req.params.name} not found`))
     }
@@ -941,7 +1140,7 @@ export class Server {
   }
 
   private async handleRegularCallTool(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let h = this.callRegularToolHandlers[req.params.name]
+    const h = this.callRegularToolHandlers[req.params.name]
     if (!h) {
       return fromError(new Error(`Tool ${req.params.name} not found`))
     }
@@ -961,7 +1160,7 @@ export class Server {
   }
 
   private async handleCallTool(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = CallToolInputSchema.safeParse(req.params.arguments)
+    const pr = CallToolInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
@@ -980,15 +1179,15 @@ export class Server {
   }
 
   private handleGetToolInputSchema(req: types.CallToolRequest): types.CallToolResult {
-    let pr = GetToolInputSchemaInputSchema.safeParse(req.params.arguments)
+    const pr = GetToolInputSchemaInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
     let i: mcp.ToolInputSchema | undefined
 
-    for (let x of this.regularToolsets) {
-      for (let y of x.tools) {
+    for (const x of this.regularToolsets) {
+      for (const y of x.tools) {
         if (y.name === pr.data.tool) {
           i = y.inputSchema
           break
@@ -1008,15 +1207,15 @@ export class Server {
   }
 
   private handleGetToolOutputSchema(req: types.CallToolRequest): types.CallToolResult {
-    let pr = GetToolInputSchemaInputSchema.safeParse(req.params.arguments)
+    const pr = GetToolInputSchemaInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
     let o: mcp.ToolOutputSchema | undefined
 
-    for (let x of this.regularToolsets) {
-      for (let y of x.tools) {
+    for (const x of this.regularToolsets) {
+      for (const y of x.tools) {
         if (y.name === pr.data.tool) {
           o = y.outputSchema
           break
@@ -1036,14 +1235,14 @@ export class Server {
   }
 
   private handleListTools(req: types.CallToolRequest): types.CallToolResult {
-    let pr = ListToolsInputSchema.safeParse(req.params.arguments)
+    const pr = ListToolsInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
     let s: mcp.Toolset | undefined
 
-    for (let t of this.regularToolsets) {
+    for (const t of this.regularToolsets) {
       if (t.name === pr.data.toolset) {
         s = t
         break
@@ -1054,10 +1253,10 @@ export class Server {
       return fromError(new Error(`Toolset '${pr.data.toolset}' not found.`))
     }
 
-    let summaries: mcp.ToolSummary[] = []
+    const summaries: mcp.ToolSummary[] = []
 
-    for (let t of s.tools) {
-      let s: mcp.ToolSummary = {
+    for (const t of s.tools) {
+      const s: mcp.ToolSummary = {
         name: t.name,
         description: t.description,
       }
@@ -1072,10 +1271,10 @@ export class Server {
   }
 
   private handleListToolsets(): types.CallToolResult {
-    let summaries: mcp.ToolSummary[] = []
+    const summaries: mcp.ToolSummary[] = []
 
-    for (let t of this.regularToolsets) {
-      let s: mcp.ToolSummary = {
+    for (const t of this.regularToolsets) {
+      const s: mcp.ToolSummary = {
         name: t.name,
         description: t.description,
       }
@@ -1090,19 +1289,19 @@ export class Server {
   }
 
   private async handleArchiveRoom(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = ArchiveRoomInputSchema.safeParse(req.params.arguments)
+    const pr = ArchiveRoomInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let ar = await this.client.files.archiveRoom(pr.data.roomId, {})
+    const ar = await this.client.files.archiveRoom(pr.data.roomId, {})
     if (ar.err) {
       return fromError(new Error("Archiving room.", {cause: ar.err}))
     }
 
-    let [ad] = ar.v
+    const [ad] = ar.v
 
-    let rr = await this.resolver.resolve(ad)
+    const rr = await this.resolver.resolve(ad)
     if (rr.err) {
       return fromError(new Error("Resolving archive room operations.", {cause: rr.err}))
     }
@@ -1111,12 +1310,12 @@ export class Server {
   }
 
   private async handleCopyBatchItems(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = CopyBatchItemsInputSchema.safeParse(req.params.arguments)
+    const pr = CopyBatchItemsInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let co: core.CopyBatchItemsOptions = {
+    const co: core.CopyBatchItemsOptions = {
       // @ts-expect-error See the type above for the reason.
       folderIds: pr.data.folderIds,
       // @ts-expect-error See the type above for the reason.
@@ -1127,14 +1326,14 @@ export class Server {
       deleteAfter: false,
     }
 
-    let cr = await this.client.files.copyBatchItems(co)
+    const cr = await this.client.files.copyBatchItems(co)
     if (cr.err) {
       return fromError(new Error("Copying batch items.", {cause: cr.err}))
     }
 
-    let [cd] = cr.v
+    const [cd] = cr.v
 
-    let rr = await this.resolver.resolve(...cd)
+    const rr = await this.resolver.resolve(...cd)
     if (rr.err) {
       return fromError(new Error("Resolving copy batch items operations.", {cause: rr.err}))
     }
@@ -1143,58 +1342,59 @@ export class Server {
   }
 
   private async handleCreateFolder(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = CreateFolderInputSchema.safeParse(req.params.arguments)
+    const pr = CreateFolderInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let co: core.CreateFolderOptions = {
+    const co: core.CreateFolderOptions = {
       title: pr.data.title,
     }
 
-    let cr = await this.client.files.createFolder(pr.data.parentId, co, pr.data.filters)
+    const cr = await this.client.files.createFolder(pr.data.parentId, co, pr.data.filters)
     if (cr.err) {
       return fromError(new Error("Creating folder.", {cause: cr.err}))
     }
 
-    let [, res] = cr.v
+    const [, res] = cr.v
 
     return await fromResponse(res, CreateFolderOutputJsonSchema)
   }
 
   private async handleCreateRoom(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = CreateRoomInputSchema.safeParse(req.params.arguments)
+    const pr = CreateRoomInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let co: core.CreateRoomOptions = {
+    const co: core.CreateRoomOptions = {
       title: pr.data.title,
       roomType: pr.data.roomType,
+      saveFormAsXLSX: pr.data.saveFormAsXLSX,
     }
 
-    let cr = await this.client.files.createRoom(co, pr.data.filters)
+    const cr = await this.client.files.createRoom(co, pr.data.filters)
     if (cr.err) {
       return fromError(new Error("Creating room.", {cause: cr.err}))
     }
 
-    let [, res] = cr.v
+    const [, res] = cr.v
 
     return await fromResponse(res, CreateRoomOutputJsonSchema)
   }
 
   private async handleDeleteFile(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = DeleteFileInputSchema.safeParse(req.params.arguments)
+    const pr = DeleteFileInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let tr = await this.client.files.getTrashFolder()
+    const tr = await this.client.files.getTrashFolder()
     if (tr.err) {
       return fromError(new Error("Getting trash folder.", {cause: tr.err}))
     }
 
-    let [td] = tr.v
+    const [td] = tr.v
 
     if (!td.current) {
       return fromError(new Error("Trash folder is not defined."))
@@ -1204,12 +1404,12 @@ export class Server {
       return fromError(new Error("Trash folder ID is not defined."))
     }
 
-    let fr = await this.client.files.getFileInfo(pr.data.fileId)
+    const fr = await this.client.files.getFileInfo(pr.data.fileId)
     if (fr.err) {
       return fromError(new Error("Getting file info.", {cause: fr.err}))
     }
 
-    let [gd] = fr.v
+    const [gd] = fr.v
 
     if (!gd.folderId) {
       return fromError(new Error("File folder ID is not defined."))
@@ -1219,19 +1419,19 @@ export class Server {
       return fromString("File is already in the trash folder.")
     }
 
-    let dp: core.DeleteFileOptions = {
+    const dp: core.DeleteFileOptions = {
       deleteAfter: false,
       immediately: false,
     }
 
-    let dr = await this.client.files.deleteFile(pr.data.fileId, dp)
+    const dr = await this.client.files.deleteFile(pr.data.fileId, dp)
     if (dr.err) {
       return fromError(new Error("Deleting file.", {cause: dr.err}))
     }
 
-    let [dd] = dr.v
+    const [dd] = dr.v
 
-    let rr = await this.resolver.resolve(...dd)
+    const rr = await this.resolver.resolve(...dd)
     if (rr.err) {
       return fromError(new Error("Resolving delete file operations.", {cause: rr.err}))
     }
@@ -1240,24 +1440,24 @@ export class Server {
   }
 
   private async handleDeleteFolder(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = DeleteFolderInputSchema.safeParse(req.params.arguments)
+    const pr = DeleteFolderInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let dp: core.DeleteFolderOptions = {
+    const dp: core.DeleteFolderOptions = {
       deleteAfter: false,
       immediately: false,
     }
 
-    let dr = await this.client.files.deleteFolder(pr.data.folderId, dp)
+    const dr = await this.client.files.deleteFolder(pr.data.folderId, dp)
     if (dr.err) {
       return fromError(new Error("Deleting folder.", {cause: dr.err}))
     }
 
-    let [dd] = dr.v
+    const [dd] = dr.v
 
-    let rr = await this.resolver.resolve(...dd)
+    const rr = await this.resolver.resolve(...dd)
     if (rr.err) {
       return fromError(new Error("Resolving delete folder operations.", {cause: rr.err}))
     }
@@ -1266,17 +1466,17 @@ export class Server {
   }
 
   private async handleDownloadFileAsText(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = DownloadFileAsTextInputSchema.safeParse(req.params.arguments)
+    const pr = DownloadFileAsTextInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let ir = await this.client.files.getFileInfo(pr.data.fileId)
+    const ir = await this.client.files.getFileInfo(pr.data.fileId)
     if (ir.err) {
       return fromError(new Error("Getting file info.", {cause: ir.err}))
     }
 
-    let [id] = ir.v
+    const [id] = ir.v
 
     if (!id.fileExst) {
       return fromError(new Error("File extension is not defined."))
@@ -1287,24 +1487,24 @@ export class Server {
     if (id.fileExst === ".csv" || id.fileExst === ".txt") {
       ex = id.fileExst
     } else {
-      let sr = await this.client.files.getFilesSettings()
+      const sr = await this.client.files.getFilesSettings()
       if (sr.err) {
         return fromError(new Error("Getting files settings.", {cause: sr.err}))
       }
 
-      let [sd] = sr.v
+      const [sd] = sr.v
 
       if (!sd.extsConvertible) {
         return fromError(new Error("Convertible file extensions are not defined."))
       }
 
-      let fr = sd.extsConvertible[id.fileExst]
+      const fr = sd.extsConvertible[id.fileExst]
 
       if (!fr) {
         return fromError(new Error(`File extension ${id.fileExst} is not convertible.`))
       }
 
-      for (let e of fr) {
+      for (const e of fr) {
         if (e === ".csv" || e === ".txt") {
           ex = e
           break
@@ -1316,18 +1516,18 @@ export class Server {
       return fromError(new Error(`No convertible extension found for ${id.fileExst}.`))
     }
 
-    let bo: core.BulkDownloadOptions = {
+    const bo: core.BulkDownloadOptions = {
       fileConvertIds: [{key: pr.data.fileId, value: ex}],
     }
 
-    let br = await this.client.files.bulkDownload(bo)
+    const br = await this.client.files.bulkDownload(bo)
     if (br.err) {
       return fromError(new Error("Making bulk download.", {cause: br.err}))
     }
 
-    let [bd] = br.v
+    const [bd] = br.v
 
-    let rr = await this.resolver.resolve(...bd)
+    const rr = await this.resolver.resolve(...bd)
     if (rr.err) {
       return fromError(new Error("Resolving bulk download operations.", {cause: rr.err}))
     }
@@ -1340,127 +1540,243 @@ export class Server {
       return fromError(new Error(`Expected 1 resolved operation, got ${rr.v.operations.length}.`))
     }
 
-    let [rd] = rr.v.operations
+    const [rd] = rr.v.operations
 
     if (rd.url === undefined) {
       return fromError(new Error("Resolved operation has no URL."))
     }
 
-    let dr = this.client.createRequest("GET", rd.url)
+    const dr = this.client.createRequest("GET", rd.url)
     if (dr.err) {
       return fromError(new Error("Creating download request.", {cause: dr.err}))
     }
 
-    let hr = r.safeSync(dr.v.headers.set.bind(dr.v.headers), "Accept", "text/plain")
+    const hr = r.safeSync(dr.v.headers.set.bind(dr.v.headers), "Accept", "text/plain")
     if (hr.err) {
       return fromError(new Error("Setting header.", {cause: hr.err}))
     }
 
-    let tr = await this.client.bareFetch(dr.v)
+    const tr = await this.client.bareFetch(dr.v)
     if (tr.err) {
       return fromError(new Error("Downloading file.", {cause: tr.err}))
     }
 
-    let tt = await r.safeAsync(tr.v.text.bind(tr.v))
+    const tt = await r.safeAsync(tr.v.text.bind(tr.v))
     if (tt.err) {
       return fromError(new Error("Converting response to text.", {cause: tt.err}))
     }
 
-    return fromString(tt.v)
+    const of = pr.data.offset ?? 0
+    const li = pr.data.limit ?? downloadTextDefaultLimit
+    const en = of + li
+
+    if (of === 0 && tt.v.length <= li) {
+      return fromString(tt.v)
+    }
+
+    if (of >= tt.v.length) {
+      return fromError(new Error(`Offset ${of} is out of range, the text has ${tt.v.length} characters.`))
+    }
+
+    const ch = tt.v.slice(of, en)
+
+    if (en >= tt.v.length) {
+      return fromString(ch)
+    }
+
+    return fromString(`${ch}\n\n[Truncated: showing ${ch.length} characters starting at offset ${of} of ${tt.v.length} in total. To read the rest, call this tool again with offset=${en}.]`)
   }
 
   private async handleGetAllPeople(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetAllPeopleInputSchema.safeParse(req.params.arguments)
+    const pr = GetAllPeopleInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.people.getFullByFilter(pr.data.filters)
+    const gr = await this.client.people.getFullByFilter(pr.data.filters)
     if (gr.err) {
       return fromError(new Error("Getting people.", {cause: gr.err}))
     }
 
-    let [, res] = gr.v
+    const [, res] = gr.v
 
     return await fromResponse(res, GetAllPeopleOutputJsonSchema)
   }
 
   private async handleGetFileInfo(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetFileInfoInputSchema.safeParse(req.params.arguments)
+    const pr = GetFileInfoInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.files.getFileInfo(pr.data.fileId, pr.data.filters)
+    const gr = await this.client.files.getFileInfo(pr.data.fileId, pr.data.filters)
     if (gr.err) {
       return fromError(new Error("Getting file info.", {cause: gr.err}))
     }
 
-    let [, res] = gr.v
+    const [, res] = gr.v
 
     return await fromResponse(res, GetFileInfoOutputJsonSchema)
   }
 
   private async handleGetFolderContent(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetFolderContentInputSchema.safeParse(req.params.arguments)
+    const pr = GetFolderContentInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.files.getFolder(pr.data.folderId, pr.data.filters)
+    const gr = await this.client.files.getFolder(pr.data.folderId, pr.data.filters)
     if (gr.err) {
       return fromError(new Error("Getting folder.", {cause: gr.err}))
     }
 
-    let [, res] = gr.v
+    const [, res] = gr.v
 
     return await fromResponse(res, GetFolderContentOutputJsonSchema)
   }
 
   private async handleGetFolderInfo(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetFolderInfoInputSchema.safeParse(req.params.arguments)
+    const pr = GetFolderInfoInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.files.getFolderInfo(pr.data.folderId, pr.data.filters)
+    const gr = await this.client.files.getFolderInfo(pr.data.folderId, pr.data.filters)
     if (gr.err) {
       return fromError(new Error("Getting folder info.", {cause: gr.err}))
     }
 
-    let [, res] = gr.v
+    const [, res] = gr.v
 
     return await fromResponse(res, GetFolderInfoOutputJsonSchema)
   }
 
   private async handleGetMyFolder(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetMyFolderInputSchema.safeParse(req.params.arguments)
+    const pr = GetMyFolderInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.files.getMyFolder(pr.data.filters)
+    const gr = await this.client.files.getMyFolder(pr.data.filters)
     if (gr.err) {
       return fromError(new Error("Getting my folder.", {cause: gr.err}))
     }
 
-    let [, res] = gr.v
+    const [, res] = gr.v
 
     return await fromResponse(res, GetMyFolderOutputJsonSchema)
   }
 
-  private async handleGetRoomAccessLevels(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetRoomAccessLevelsInputSchema.safeParse(req.params.arguments)
+  private async handleGetOfficeApiReference(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = GetOfficeApiReferenceInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.files.getRoomInfo(pr.data.roomId)
+    if (pr.data.method !== undefined && pr.data.class === undefined) {
+      return fromError(new Error("The method has to be given together with its class."))
+    }
+
+    const ir = await this.officeApiReference.index(pr.data.editor)
+    if (ir.err) {
+      return fromError(new Error("Getting reference index.", {cause: ir.err}))
+    }
+
+    const a = ir.v
+
+    if (pr.data.class !== undefined) {
+      let n = pr.data.class
+      let k: officeApi.ReferenceEntryKind[] = ["class", "enumeration"]
+
+      if (pr.data.method !== undefined) {
+        n = `${pr.data.class}.${pr.data.method}`
+        k = ["method"]
+      }
+
+      const en = officeApi.findEntry(a, n, k)
+
+      if (!en) {
+        return fromError(new Error(officeApi.notFoundMessage(a, pr.data.editor, pr.data.class, pr.data.method)))
+      }
+
+      const pg = await this.officeApiReference.page(en)
+      if (pg.err) {
+        return fromError(new Error("Getting reference page.", {cause: pg.err}))
+      }
+
+      return fromString(pg.v)
+    }
+
+    if (pr.data.query !== undefined) {
+      const f = officeApi.searchEntries(a, pr.data.query)
+
+      if (f.length === 0) {
+        return fromString(`Nothing in the ${pr.data.editor} API matches "${pr.data.query}". Try other words, or call the tool without query for the list of classes.`)
+      }
+
+      const m = 50
+      let t = ""
+
+      for (const e of f.slice(0, m)) {
+        t += `- ${e.name} (${e.kind}): ${e.description}\n`
+      }
+
+      if (f.length > m) {
+        t += `\n${f.length - m} more matches are not shown; add words to the query to narrow it.\n`
+      }
+
+      return fromString(t.trim())
+    }
+
+    const ov = a.find((e) => e.kind === "overview")
+
+    let t = ""
+
+    if (ov) {
+      const pg = await this.officeApiReference.page(ov)
+      if (pg.err) {
+        return fromError(new Error("Getting reference overview.", {cause: pg.err}))
+      }
+
+      t += `${pg.v}\n\n`
+    }
+
+    t += "## Classes\n\n"
+
+    for (const e of a) {
+      if (e.kind === "class") {
+        t += `- ${e.name}: ${e.description}\n`
+      }
+    }
+
+    t += "\n## Enumerations\n\n"
+
+    const en: string[] = []
+
+    for (const e of a) {
+      if (e.kind === "enumeration") {
+        en.push(e.name)
+      }
+    }
+
+    t += `${en.join(", ")}\n\n`
+    t += "Pass class to get the methods of a class or the values of an enumeration, class and method to get a method, and query to search."
+
+    return fromString(t)
+  }
+
+  private async handleGetRoomAccessLevels(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = GetRoomAccessLevelsInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const gr = await this.client.files.getRoomInfo(pr.data.roomId)
     if (gr.err) {
       return fromError(new Error("Getting room info.", {cause: gr.err}))
     }
 
-    let [gd] = gr.v
+    const [gd] = gr.v
 
     if (!gd.roomType) {
       return fromError(new Error("Room type is not defined."))
@@ -1493,33 +1809,33 @@ export class Server {
   }
 
   private async handleGetRoomInfo(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetRoomInfoInputSchema.safeParse(req.params.arguments)
+    const pr = GetRoomInfoInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.files.getRoomInfo(pr.data.roomId, pr.data.filters)
+    const gr = await this.client.files.getRoomInfo(pr.data.roomId, pr.data.filters)
     if (gr.err) {
       return fromError(new Error("Getting room info.", {cause: gr.err}))
     }
 
-    let [, res] = gr.v
+    const [, res] = gr.v
 
     return await fromResponse(res, GetRoomInfoOutputJsonSchema)
   }
 
   private async handleGetRoomSecurityInfo(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetRoomSecurityInfoInputSchema.safeParse(req.params.arguments)
+    const pr = GetRoomSecurityInfoInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.files.getRoomSecurityInfo(pr.data.roomId, pr.data.filters)
+    const gr = await this.client.files.getRoomSecurityInfo(pr.data.roomId, pr.data.filters)
     if (gr.err) {
       return fromError(new Error("Getting room security info.", {cause: gr.err}))
     }
 
-    let [, res] = gr.v
+    const [, res] = gr.v
 
     return await fromResponse(res, GetRoomSecurityInfoOutputJsonSchema)
   }
@@ -1529,28 +1845,28 @@ export class Server {
   }
 
   private async handleGetRoomsFolder(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = GetRoomsFolderInputSchema.safeParse(req.params.arguments)
+    const pr = GetRoomsFolderInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let gr = await this.client.files.getRoomsFolder(pr.data.filters)
+    const gr = await this.client.files.getRoomsFolder(pr.data.filters)
     if (gr.err) {
       return fromError(new Error("Getting rooms folder.", {cause: gr.err}))
     }
 
-    let [, res] = gr.v
+    const [, res] = gr.v
 
     return await fromResponse(res, GetRoomsFolderOutputJsonSchema)
   }
 
   private async handleMoveBatchItems(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = MoveBatchItemsInputSchema.safeParse(req.params.arguments)
+    const pr = MoveBatchItemsInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let mo: core.MoveBatchItemsOptions = {
+    const mo: core.MoveBatchItemsOptions = {
       // @ts-expect-error See the type above for the reason.
       folderIds: pr.data.folderIds,
       // @ts-expect-error See the type above for the reason.
@@ -1561,14 +1877,14 @@ export class Server {
       deleteAfter: false,
     }
 
-    let mr = await this.client.files.moveBatchItems(mo)
+    const mr = await this.client.files.moveBatchItems(mo)
     if (mr.err) {
       return fromError(new Error("Moving batch items.", {cause: mr.err}))
     }
 
-    let [md] = mr.v
+    const [md] = mr.v
 
-    let rr = await this.resolver.resolve(...md)
+    const rr = await this.resolver.resolve(...md)
     if (rr.err) {
       return fromError(new Error("Resolving move batch items operations.", {cause: rr.err}))
     }
@@ -1577,131 +1893,251 @@ export class Server {
   }
 
   private async handleRenameFolder(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = RenameFolderInputSchema.safeParse(req.params.arguments)
+    const pr = RenameFolderInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let ro: core.RenameFolderOptions = {
+    const ro: core.RenameFolderOptions = {
       title: pr.data.title,
     }
 
-    let rr = await this.client.files.renameFolder(pr.data.folderId, ro, pr.data.filters)
+    const rr = await this.client.files.renameFolder(pr.data.folderId, ro, pr.data.filters)
     if (rr.err) {
       return fromError(new Error("Renaming folder.", {cause: rr.err}))
     }
 
-    let [, res] = rr.v
+    const [, res] = rr.v
 
     return await fromResponse(res, RenameFolderOutputJsonSchema)
   }
 
-  private async handleSetRoomSecurity(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = SetRoomSecurityInputSchema.safeParse(req.params.arguments)
+  private async handleRunBuilderScript(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = RunBuilderScriptInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let so: core.SetRoomSecurityOptions = {
+    const ro: core.RunBuilderScriptOptions = {
+      script: pr.data.script,
+      folderId: pr.data.folderId,
+      outputs: pr.data.outputs,
+      argument: pr.data.argument,
+    }
+
+    const it = await this.fileOperationCaller.call(() => this.client.files.runBuilderScript(ro))
+
+    for await (const _ of it) {
+      // Wait for the operation to finish.
+    }
+
+    const rr = it.result()
+    if (rr.err) {
+      const h = builderErrorHint(rr.err)
+      if (h) {
+        return fromError(new Error("Running builder script.", {cause: new AggregateError([rr.err, new Error(h)])}))
+      }
+      return fromError(new Error("Running builder script.", {cause: rr.err}))
+    }
+
+    // The operation may end without a single status having been received.
+    if (!rr.v) {
+      return fromError(new Error("Builder script operation has no result."))
+    }
+
+    const files: unknown[] = []
+
+    if (Array.isArray(rr.v.files)) {
+      for (const f of rr.v.files) {
+        files.push(pickFields(f, pr.data.filters.fields))
+      }
+    }
+
+    return fromObject({files}, RunBuilderScriptOutputJsonSchema)
+  }
+
+  private async handleSetRoomSecurity(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = SetRoomSecurityInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const so: core.SetRoomSecurityOptions = {
       invitations: pr.data.invitations,
       notify: pr.data.notify,
       message: pr.data.message,
+      culture: pr.data.culture,
     }
 
-    let sr = await this.client.files.setRoomSecurity(pr.data.roomId, so, pr.data.filters)
+    const sr = await this.client.files.setRoomSecurity(pr.data.roomId, so, pr.data.filters)
     if (sr.err) {
       return fromError(new Error("Setting room security.", {cause: sr.err}))
     }
 
-    let [, res] = sr.v
+    const [, res] = sr.v
 
     return await fromResponse(res, SetRoomSecurityOutputJsonSchema)
   }
 
   private async handleUpdateFile(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = UpdateFileInputSchema.safeParse(req.params.arguments)
+    const pr = UpdateFileInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let uo: core.UpdateFileOptions = {
+    const uo: core.UpdateFileOptions = {
       title: pr.data.title,
     }
 
-    let ur = await this.client.files.updateFile(pr.data.fileId, uo)
+    const ur = await this.client.files.updateFile(pr.data.fileId, uo)
     if (ur.err) {
       return fromError(new Error("Updating file.", {cause: ur.err}))
     }
 
-    let [, res] = ur.v
+    const [, res] = ur.v
 
     return await fromResponse(res, UpdateFileOutputJsonSchema)
   }
 
   private async handleUpdateRoom(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = UpdateRoomInputSchema.safeParse(req.params.arguments)
+    const pr = UpdateRoomInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let uo: core.UpdateRoomOptions = {
+    const uo: core.UpdateRoomOptions = {
       title: pr.data.title,
+      saveFormAsXLSX: pr.data.saveFormAsXLSX,
     }
 
-    let ur = await this.client.files.updateRoom(pr.data.roomId, uo, pr.data.filters)
+    const ur = await this.client.files.updateRoom(pr.data.roomId, uo, pr.data.filters)
     if (ur.err) {
       return fromError(new Error("Updating room.", {cause: ur.err}))
     }
 
-    let [, res] = ur.v
+    const [, res] = ur.v
 
     return await fromResponse(res, UpdateRoomOutputJsonSchema)
   }
 
   private async handleUploadFile(req: types.CallToolRequest): Promise<types.CallToolResult> {
-    let pr = UploadFileInputSchema.safeParse(req.params.arguments)
+    const pr = UploadFileInputSchema.safeParse(req.params.arguments)
     if (!pr.success) {
       return fromError(new Error("Parsing input.", {cause: pr.error}))
     }
 
-    let fp = path.parse(pr.data.filename)
+    const fp = path.parse(pr.data.filename)
 
     if (!fp.ext) {
       return fromError(new Error("File extension is missing in the filename."))
     }
 
-    let te = new TextEncoder()
+    const te = new TextEncoder()
 
-    let buf = te.encode(pr.data.content)
+    const buf = te.encode(pr.data.content)
 
-    let so: core.CreateUploadSessionOptions = {
+    const so: core.CreateUploadSessionOptions = {
       fileName: pr.data.filename,
       fileSize: buf.length,
       createOn: new Date().toISOString(),
       createNewIfExist: true,
     }
 
-    let sr = await this.client.files.createUploadSession(pr.data.parentId, so)
+    const sr = await this.client.files.createUploadSession(pr.data.parentId, so)
     if (sr.err) {
       return fromError(new Error("Creating upload session.", {cause: sr.err}))
     }
 
-    let [sd] = sr.v
+    const [sd] = sr.v
 
     if (sd.id === undefined) {
       return fromError(new Error("Upload session ID is not defined."))
     }
 
-    let ur = await this.uploader.upload(sd.id, buf)
+    const ur = await this.uploader.upload(sd.id, buf)
     if (ur.err) {
       return fromError(new Error("Uploading file.", {cause: ur.err}))
     }
 
-    let [, res] = ur.v
+    const [, res] = ur.v
 
     return await fromResponse(res)
   }
+
+  private async handlePrepareLocalUpload(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = PrepareLocalUploadInputSchema.safeParse(req.params.arguments ?? {})
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const cr = await this.localDirectory.create()
+    if (cr.err) {
+      return fromError(new Error("Preparing local upload.", {cause: cr.err}))
+    }
+
+    return fromObject(cr.v, PrepareLocalUploadOutputJsonSchema)
+  }
+
+  private async handleUploadLocalFile(req: types.CallToolRequest): Promise<types.CallToolResult> {
+    const pr = UploadLocalFileInputSchema.safeParse(req.params.arguments)
+    if (!pr.success) {
+      return fromError(new Error("Parsing input.", {cause: pr.error}))
+    }
+
+    const fp = path.parse(pr.data.filename)
+
+    if (!fp.ext) {
+      return fromError(new Error("File extension is missing in the filename."))
+    }
+
+    const fr = await this.localDirectory.read(pr.data.fileId)
+    if (fr.err) {
+      return fromError(new Error("Reading local file.", {cause: fr.err}))
+    }
+
+    const so: core.CreateUploadSessionOptions = {
+      fileName: pr.data.filename,
+      fileSize: fr.v.data.length,
+      createOn: new Date().toISOString(),
+      createNewIfExist: true,
+    }
+
+    const sr = await this.client.files.createUploadSession(pr.data.parentId, so)
+    if (sr.err) {
+      return fromError(new Error("Creating upload session.", {cause: sr.err}))
+    }
+
+    const [sd] = sr.v
+
+    if (sd.id === undefined) {
+      return fromError(new Error("Upload session ID is not defined."))
+    }
+
+    const ur = await this.uploader.upload(sd.id, fr.v.data)
+    if (ur.err) {
+      return fromError(new Error("Uploading file.", {cause: ur.err}))
+    }
+
+    const [, res] = ur.v
+
+    const c = await fromResponse(res)
+
+    if (!c.isError) {
+      const rr = await this.localDirectory.remove(fr.v)
+      if (rr.err) {
+        const t: types.TextContent = {
+          type: "text",
+          text: `The file was uploaded, but removing the local file failed: ${errors.format(rr.err)}`,
+        }
+        c.content.push(t)
+      }
+    }
+
+    return c
+  }
 }
+
+const localTools: string[] = ["prepare_local_upload", "upload_local_file"]
 
 export class ErroredServer {
   private err: Error
@@ -1741,6 +2177,102 @@ export class ErroredServer {
   }
 }
 
+// Fields address nested values with dots, such as createdBy.displayName.
+function pickFields(v: unknown, fields: string[]): unknown {
+  if (typeof v !== "object" || v === null) {
+    return v
+  }
+
+  const o: Record<string, unknown> = {}
+
+  for (const f of fields) {
+    const k = f.split(".")
+
+    // Resolves the value before writing anything, so that a missing leaf does
+    // not leave empty intermediate objects behind.
+    let s: unknown = v
+    let ok = true
+
+    for (const p of k) {
+      if (typeof s !== "object" || s === null || !(p in s)) {
+        ok = false
+        break
+      }
+
+      s = (s as Record<string, unknown>)[p]
+    }
+
+    if (!ok) {
+      continue
+    }
+
+    let d = o
+
+    for (const p of k.slice(0, -1)) {
+      if (typeof d[p] !== "object" || d[p] === null) {
+        d[p] = {}
+      }
+
+      d = d[p] as Record<string, unknown>
+    }
+
+    d[k[k.length - 1]] = s
+  }
+
+  return o
+}
+
+const builderTimeoutHint = "The script did not finish within the time the server waits for a file operation, so the server stopped waiting and terminated it; a terminated script saves no files. Make the script do less, or split the work across several scripts, then run it again."
+
+const builderTerminateHint = "The server stopped waiting for the script but could not terminate it, so the script may still be running, may save files later and may keep the portal from running the next script until it ends. Wait a while and check the target folder for the saved files before running the script again."
+
+// Document Builder reports no details on a failed script, only one of the
+// codes from
+// https://api.onlyoffice.com/docs/docs-api/additional-api/document-builder-api#possible-error-codes-and-their-description,
+// which the portal puts at the end of the operation error as "error -3".
+const builderErrorHints: Record<string, string> = {
+  "-1": "Document Builder error -1 (unknown error): the script failed for a reason Document Builder does not report.",
+  "-2": "Document Builder error -2 (generation timeout): the script ran too long. Make it do less, or split the work across several scripts.",
+  "-3": "Document Builder error -3 (document generation error): the script threw. Document Builder reports neither the message nor the line, so the cause is one of: a syntax error, a call to a method that does not exist in this version of the Office JavaScript API, wrong arguments, or an explicit throw. Check every class and method the script uses with get_office_api_reference, fix the script and run it again; if the cause is still unclear, run a shorter part of the script to find the failing line.",
+  "-4": "Document Builder error -4 (download error): the document opened with builder.OpenFile could not be downloaded. Check that the file ID is right and the file is accessible.",
+  "-6": "Document Builder error -6 (result database error): a server-side failure unrelated to the script. Try again later.",
+  "-8": "Document Builder error -8 (invalid token): the portal and ONLYOFFICE Docs are misconfigured, which no change to the script fixes. Tell the user to contact the portal administrator.",
+}
+
+function builderErrorHint(err: unknown): string | undefined {
+  if (err instanceof DOMException && err.name === "TimeoutError") {
+    return builderTimeoutHint
+  }
+
+  if (err instanceof AggregateError) {
+    // A failed termination outweighs the reason the script was abandoned, whose
+    // hint would claim the script saves nothing.
+    for (const e of err.errors) {
+      if (e instanceof Error && e.message === "Terminating operation") {
+        return builderTerminateHint
+      }
+    }
+
+    for (const e of err.errors) {
+      const h = builderErrorHint(e)
+      if (h) {
+        return h
+      }
+    }
+  }
+
+  if (err instanceof Error) {
+    const m = /\berror (-\d+)\)\s*$/.exec(err.message)
+    if (m && Object.hasOwn(builderErrorHints, m[1])) {
+      return builderErrorHints[m[1]]
+    }
+
+    return builderErrorHint(err.cause)
+  }
+
+  return
+}
+
 function fromError(err: Error): types.CallToolResult {
   return {
     content: [
@@ -1754,23 +2286,23 @@ function fromError(err: Error): types.CallToolResult {
 }
 
 async function fromResponse(res: apiCore.Response, s?: z.core.JSONSchema.JSONSchema): Promise<types.CallToolResult> {
-  let h = res.response.headers.get("Content-Type")
+  const h = res.response.headers.get("Content-Type")
   if (h === null) {
     return fromError(new Error("Content-Type header is missing"))
   }
 
   if (h.startsWith("application/json")) {
-    let j = await r.safeAsync(res.response.json.bind(res.response))
+    const j = await r.safeAsync(res.response.json.bind(res.response))
     if (j.err) {
       return fromError(new Error("Parsing json response", {cause: j.err}))
     }
 
-    let t = r.safeSync(JSON.stringify, j.v, undefined, 2)
+    const t = r.safeSync(JSON.stringify, j.v, undefined, 2)
     if (t.err) {
       return fromError(new Error("Stringifying json value", {cause: t.err}))
     }
 
-    let c: types.CallToolResult = {
+    const c: types.CallToolResult = {
       content: [
         {
           type: "text",
@@ -1787,12 +2319,12 @@ async function fromResponse(res: apiCore.Response, s?: z.core.JSONSchema.JSONSch
   }
 
   if (h.startsWith("text/")) {
-    let t = await r.safeAsync(res.response.text.bind(res.response))
+    const t = await r.safeAsync(res.response.text.bind(res.response))
     if (t.err) {
       return fromError(new Error("Parsing text response", {cause: t.err}))
     }
 
-    let c: types.CallToolResult = {
+    const c: types.CallToolResult = {
       content: [
         {
           type: "text",
@@ -1808,12 +2340,12 @@ async function fromResponse(res: apiCore.Response, s?: z.core.JSONSchema.JSONSch
 }
 
 function fromObject(o: object, s?: z.core.JSONSchema.JSONSchema): types.CallToolResult {
-  let t = r.safeSync(JSON.stringify, o, undefined, 2)
+  const t = r.safeSync(JSON.stringify, o, undefined, 2)
   if (t.err) {
     return fromError(new Error("Stringifying object value", {cause: t.err}))
   }
 
-  let c: types.CallToolResult = {
+  const c: types.CallToolResult = {
     content: [
       {
         type: "text",

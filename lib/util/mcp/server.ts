@@ -8,8 +8,7 @@ import type {Router} from "./router.ts"
 
 export type ServerProtocol = {
   getServerCapabilities(): types.ServerCapabilities
-  lockClientCapabilities(): void
-  registerClientCapabilities(cc: types.ClientCapabilities): void
+  setClientCapabilities(cc: types.ClientCapabilities): void
 }
 
 export class Server {
@@ -31,10 +30,9 @@ export class Server {
   }
 
   private handleInitialize(req: types.InitializeRequest): types.InitializeResult {
-    this.protocol.registerClientCapabilities(req.params.capabilities)
-    this.protocol.lockClientCapabilities()
+    this.protocol.setClientCapabilities(req.params.capabilities)
 
-    let ir: types.InitializeResult = {
+    const ir: types.InitializeResult = {
       protocolVersion: "",
       capabilities: this.protocol.getServerCapabilities(),
       serverInfo: this.implementation,

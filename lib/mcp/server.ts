@@ -329,7 +329,7 @@ const MoveBatchItemsInputSchema = z.object({
   // array(z.union([z.number(), z.string()])).
     array(z.unknown()).
     optional().
-    describe("The IDs of the folders to move items to."),
+    describe("The IDs of the folders to move."),
   fileIds: z.
   // The Windsurf Editor is experiencing an issue parsing the following type.
   // array(z.union([z.number(), z.string()])).
@@ -824,7 +824,7 @@ export const regularToolsets = [
           title: "Copy Items",
           readOnlyHint: false,
           destructiveHint: false,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
       {
@@ -835,8 +835,8 @@ export const regularToolsets = [
         annotations: {
           title: "Move Items",
           readOnlyHint: false,
-          destructiveHint: false,
-          openWorldHint: false,
+          destructiveHint: true,
+          openWorldHint: true,
         },
       },
       {
@@ -860,7 +860,7 @@ export const regularToolsets = [
           title: "Upload File",
           readOnlyHint: false,
           destructiveHint: false,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
       {
@@ -885,7 +885,7 @@ export const regularToolsets = [
           title: "Upload Local File",
           readOnlyHint: false,
           destructiveHint: false,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
       {
@@ -910,7 +910,7 @@ export const regularToolsets = [
           title: "Run Builder Script",
           readOnlyHint: false,
           destructiveHint: true,
-          openWorldHint: false,
+          openWorldHint: true,
         },
       },
     ],

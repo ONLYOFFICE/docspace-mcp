@@ -219,6 +219,16 @@ Changelog] format and adhering to [Semantic Versioning].
   rejecting it with "Client capabilities are locked", which broke clients that
   retry the handshake, such as the ONLYOFFICE AI plugin started through `npx`
   ([03e75ee]).
+- Mark the `move_batch_items` tool as destructive. Moving removes items from
+  their folder and gives them the access rights of the destination room, so it
+  is not an additive update ([8b58db4]).
+- Mark the `copy_batch_items`, `move_batch_items` and `upload_file` tools as
+  open-world, since each one can place files in a public room that is available
+  without signing in ([a398d20]).
+- Describe the `folderIds` option of the `move_batch_items` tool as the folders
+  to move. It was described as the folders to move the items to, so a model
+  could pass the destination folder in it and move that folder instead
+  ([ba8ed7f]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -616,6 +626,9 @@ There are no noticeable changes in version [3.0.1].
 [fcc7277]: https://github.com/onlyoffice/docspace-mcp/commit/fcc7277a0a684fd95056f342f9e216a3c70efc2b/
 [3e872dc]: https://github.com/onlyoffice/docspace-mcp/commit/3e872dcdee3a2c5185c11d90d895028f38848470/
 [b0ac900]: https://github.com/onlyoffice/docspace-mcp/commit/b0ac900c60110116483452d79de0192c187ec85e/
+[ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
+[a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
+[8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/
 [803c1a4]: https://github.com/onlyoffice/docspace-mcp/commit/803c1a4149f6ac4a935f3c236efbfacbdaded2af/
 [f385096]: https://github.com/onlyoffice/docspace-mcp/commit/f3850965931c9e0d6df6b14aa48ef3bc310ede32/
 [b4836b9]: https://github.com/onlyoffice/docspace-mcp/commit/b4836b9335a4fa5cd65532c47a3e2931c5f0c584/

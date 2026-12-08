@@ -119,6 +119,20 @@ Changelog] format and adhering to [Semantic Versioning].
   could pass the destination folder in it and move that folder instead
   ([ba8ed7f]).
 
+### Security
+
+- Add the `DOCSPACE_SERVER_ALLOWED_ORIGINS` option, which rejects requests to
+  the MCP endpoints with `403 Forbidden` when the hostname of their `Origin`
+  header is not allowed, as the MCP specification requires. With the HTTP
+  transport and server credentials, any web page opened in a browser that
+  could reach the server could call tools as the owner of those credentials
+  and read the results, because the default of
+  `DOCSPACE_SERVER_CORS_MCP_ORIGIN` is `*`. By default only `localhost`,
+  `127.0.0.1` and `[::1]` are allowed, and the hostnames of the origins listed
+  in `DOCSPACE_SERVER_CORS_MCP_ORIGIN` are allowed as well, as in
+  `createMcpHandler` of Cloudflare Agents. Requests without the `Origin`
+  header, which MCP clients other than browsers send, are not affected.
+
 ## [3.4.1] - 2026-11-19
 
 ### Changed

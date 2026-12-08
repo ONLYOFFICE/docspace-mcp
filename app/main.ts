@@ -585,6 +585,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
     const ssc: mcp.SseServerConfig = {
       allowedHostnames: env.server.allowedHostnames,
+      allowedOrigins: env.server.allowedOrigins,
       corsOrigin: env.server.cors.mcp.origin,
       corsMaxAge: env.server.cors.mcp.maxAge,
       corsAllowedHeaders: [
@@ -630,6 +631,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
     const ssc: mcp.StreamableServerConfig = {
       allowedHostnames: env.server.allowedHostnames,
+      allowedOrigins: env.server.allowedOrigins,
       corsOrigin: env.server.cors.mcp.origin,
       corsMaxAge: env.server.cors.mcp.maxAge,
       corsAllowedHeaders: [

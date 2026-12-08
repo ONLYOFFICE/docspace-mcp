@@ -465,6 +465,20 @@ export const serverAllowedHostnames: Item = {
   header: "",
 }
 
+export const serverAllowedOrigins: Item = {
+  title: "Server Allowed Origins",
+  description: "The list of allowed origin hostnames for requests to MCP endpoints, in addition to the hostnames of the origins listed in the Server CORS MCP Origin option. Requests with an Origin header whose hostname is not allowed are rejected.",
+  distributions: ["js", "oci"],
+  transports: ["sse", "streamable-http"],
+  type: "string",
+  choices: [],
+  default: "localhost,127.0.0.1,[::1]",
+  sensitive: false,
+  env: "SERVER_ALLOWED_ORIGINS",
+  query: "",
+  header: "",
+}
+
 export const serverOpenaiAppsChallenge: Item = {
   title: "Server OpenAI Apps Challenge",
   description: "The domain verification token to serve at the /.well-known/openai-apps-challenge endpoint.",

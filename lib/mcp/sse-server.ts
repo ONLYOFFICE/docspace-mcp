@@ -12,6 +12,7 @@ import * as result from "../util/result.ts"
 
 export type SseServerConfig = {
   allowedHostnames: string[]
+  allowedOrigins: string[]
   corsOrigin: string[]
   corsMaxAge: number
   corsAllowedHeaders: string[]
@@ -38,6 +39,7 @@ export type SseServerTransports = {
 
 export class SseServer {
   private allowedHostnames: string[]
+  private allowedOrigins: string[]
   private corsOrigin: string[]
   private corsMaxAge: number
   private corsAllowedHeaders: string[]
@@ -50,6 +52,7 @@ export class SseServer {
 
   constructor(config: SseServerConfig) {
     this.allowedHostnames = config.allowedHostnames
+    this.allowedOrigins = config.allowedOrigins
     this.corsOrigin = config.corsOrigin
     this.corsMaxAge = config.corsMaxAge
     this.corsAllowedHeaders = config.corsAllowedHeaders
@@ -69,6 +72,19 @@ export class SseServer {
     const allowedHostnames = (r: express.Router): void => {
       if (this.allowedHostnames.length !== 0) {
         r.use(utilExpress.allowedHostnames(this.allowedHostnames, (_, res, err) => {
+          res.end(errors.format(err))
+        }))
+      }
+    }
+
+    const allowedOrigins = (r: express.Router): void => {
+      if (this.allowedOrigins.length !== 0) {
+        const a = [
+          ...this.allowedOrigins,
+          ...utilExpress.originHostnames(this.corsOrigin),
+        ]
+
+        r.use(utilExpress.allowedOrigins(a, (_, res, err) => {
           res.end(errors.format(err))
         }))
       }
@@ -125,6 +141,7 @@ export class SseServer {
 
       allowedHostnames(r)
       cors(r)
+      allowedOrigins(r)
 
       r.use(this.handlers)
 
@@ -142,6 +159,7 @@ export class SseServer {
 
       allowedHostnames(r)
       cors(r)
+      allowedOrigins(r)
 
       r.use(this.handlers)
 

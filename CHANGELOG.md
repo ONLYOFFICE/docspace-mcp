@@ -131,7 +131,8 @@ Changelog] format and adhering to [Semantic Versioning].
   `127.0.0.1` and `[::1]` are allowed, and the hostnames of the origins listed
   in `DOCSPACE_SERVER_CORS_MCP_ORIGIN` are allowed as well, as in
   `createMcpHandler` of Cloudflare Agents. Requests without the `Origin`
-  header, which MCP clients other than browsers send, are not affected.
+  header, which MCP clients other than browsers send, are not affected
+  ([09acf2d]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -526,6 +527,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[09acf2d]: https://github.com/onlyoffice/docspace-mcp/commit/09acf2d1f00f15d6500f1fc96374639eed0bc747/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/

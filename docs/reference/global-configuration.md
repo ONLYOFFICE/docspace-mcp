@@ -350,7 +350,7 @@ Every upload gets a file name of its own, so that conversations that run at the 
 
 The AI client may ask you to allow access to this directory. Allow it once: the directory stays the same for all uploads.
 
-Files left by uploads that never happened or failed are removed a day after their last change. The tools refuse links that lead outside the directory and files larger than 100 MiB.
+Files left by uploads that never happened or failed are removed by a later `prepare_local_upload` call once a day has passed since their last change. The tools refuse links that lead outside the directory and files larger than 100 MiB.
 
 The tools are available only on the `stdio` transport, so a server shared over HTTP never reads local files and does not offer them. To turn the tools off, list them in [`DOCSPACE_DISABLED_TOOLS`](#docspace_disabled_tools).
 

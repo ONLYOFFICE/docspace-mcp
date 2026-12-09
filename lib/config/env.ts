@@ -706,6 +706,42 @@ export const EnvSchema = z.
     }
 
     if (
+      (
+        o.mcp.transport === "sse" ||
+        o.mcp.transport === "streamable-http" ||
+        o.mcp.transport === "http"
+      ) &&
+      o.api.oauth.baseUrl &&
+      !o.api.oauth.clientSecret &&
+      o.oauth.authToken.algorithm &&
+      !o.oauth.authToken.secretKey
+    ) {
+      const i: z.core.$ZodSuperRefineIssue = {
+        code: "custom",
+        message: "No OAuth auth token secret key",
+      }
+      c.addIssue(i)
+    }
+
+    if (
+      (
+        o.mcp.transport === "sse" ||
+        o.mcp.transport === "streamable-http" ||
+        o.mcp.transport === "http"
+      ) &&
+      o.api.oauth.baseUrl &&
+      !o.api.oauth.clientSecret &&
+      o.oauth.stateToken.algorithm &&
+      !o.oauth.stateToken.secretKey
+    ) {
+      const i: z.core.$ZodSuperRefineIssue = {
+        code: "custom",
+        message: "No OAuth state token secret key",
+      }
+      c.addIssue(i)
+    }
+
+    if (
       o.mcp.transport === "stdio" &&
       o.local.client &&
       !path.posix.isAbsolute(o.local.client) &&

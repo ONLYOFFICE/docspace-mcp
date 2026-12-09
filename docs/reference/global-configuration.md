@@ -348,7 +348,7 @@ Every upload gets a file name of its own, so that conversations that run at the 
 2. The AI saves or copies the file to that path.
 3. `upload_local_file` takes the ID of the room or folder, the file ID and the name to give the file on the portal, uploads the file and removes it from the directory.
 
-Files left by uploads that never happened or failed are removed a day after their last change. The tools refuse links that lead outside the directory and files larger than 100 MiB.
+Files left by uploads that never happened or failed are removed by a later `prepare_local_upload` call once a day has passed since their last change. The tools refuse links that lead outside the directory and files larger than 100 MiB.
 
 The tools are available only on the `stdio` transport, so a server shared over HTTP never reads local files and does not offer them. To turn the tools off, list them in [`DOCSPACE_DISABLED_TOOLS`](#docspace_disabled_tools).
 

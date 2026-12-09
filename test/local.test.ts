@@ -319,6 +319,13 @@ void test.suite("local directory config", () => {
     assert.deepEqual(utilLocal.directoryConfig("oci", "/home/me/DocSpace"), {path: e, client: "/home/me/DocSpace"})
   })
 
+  void test("ignores the client path outside the container", () => {
+    const e = path.join(os.tmpdir(), "onlyoffice-apps-mcp", "uploads")
+
+    assert.deepEqual(utilLocal.directoryConfig("js", "C:\\Exchange"), {path: e, client: ""})
+    assert.deepEqual(utilLocal.directoryConfig("mcpb", "/home/me/DocSpace"), {path: e, client: ""})
+  })
+
   void test("turns the tools off in the container without the client path", () => {
     assert.deepEqual(utilLocal.directoryConfig("oci", ""), {path: "", client: ""})
   })
@@ -341,12 +348,13 @@ function stdioEnv(base: string, tmp: string, client?: string): Record<string, st
   return e
 }
 
-async function prepareUpload(t: test.TestContext, env: Record<string, string>): Promise<types.CallToolResult> {
+async function prepareUpload(t: test.TestContext, env: Record<string, string>, distribution?: string): Promise<types.CallToolResult> {
   const so: SetupMcpOptions = {
     transport: "stdio",
     host: "",
     port: 0,
     env,
+    distribution,
   }
 
   const cl = await setupMcp(t, so)
@@ -384,17 +392,37 @@ void test.suite("local tools", () => {
     assert.ok(sc.path === path.join(await fs.realpath(d), sc.fileId))
   })
 
-  void test("prepare an upload under the client path", async(t) => {
-    const [b] = await setupDirs(t)
+  void test("ignore the client path outside the container", async(t) => {
+    const [b, d] = await setupDirs(t)
 
     const cr = await prepareUpload(t, stdioEnv("http://localhost/", b, "C:\\Users\\me\\DocSpace"))
+    assert.ok(!cr.isError, JSON.stringify(cr.content))
+
+    const sc = cr.structuredContent as utilLocal.LocalUpload
+    assert.ok(sc.path === path.join(await fs.realpath(d), sc.fileId))
+  })
+
+  void test("ignore a relative client path outside the container", async(t) => {
+    const [b, d] = await setupDirs(t)
+
+    const cr = await prepareUpload(t, stdioEnv("http://localhost/", b, "relative/dir"))
+    assert.ok(!cr.isError, JSON.stringify(cr.content))
+
+    const sc = cr.structuredContent as utilLocal.LocalUpload
+    assert.ok(sc.path === path.join(await fs.realpath(d), sc.fileId))
+  })
+
+  void test("prepare an upload under the client path in the container", async(t) => {
+    const [b] = await setupDirs(t)
+
+    const cr = await prepareUpload(t, stdioEnv("http://localhost/", b, "C:\\Users\\me\\DocSpace"), "oci")
     assert.ok(!cr.isError, JSON.stringify(cr.content))
 
     const sc = cr.structuredContent as utilLocal.LocalUpload
     assert.ok(sc.path === `C:\\Users\\me\\DocSpace\\${sc.fileId}`)
   })
 
-  void test("refuse a relative client path", async(t) => {
+  void test("refuse a relative client path in the container", async(t) => {
     const [b] = await setupDirs(t)
 
     const so: SetupMcpOptions = {
@@ -402,6 +430,7 @@ void test.suite("local tools", () => {
       host: "",
       port: 0,
       env: stdioEnv("http://localhost/", b, "relative/dir"),
+      distribution: "oci",
     }
 
     const cl = await setupMcp(t, so)

@@ -32,9 +32,21 @@ export type LocalDirectoryConfig = {
 }
 
 export function directoryConfig(distribution: string, client: string): LocalDirectoryConfig {
+  const p = path.join(os.tmpdir(), "onlyoffice-apps-mcp", "uploads")
+
+  // Outside the container the client sees the same directory as the server,
+  // so a client path would lead the model to save files where the server
+  // does not read them.
+  if (distribution !== "oci") {
+    return {
+      path: p,
+      client: "",
+    }
+  }
+
   // Without the client path, the model has no way to put files into a
   // directory inside the container.
-  if (distribution === "oci" && !client) {
+  if (!client) {
     return {
       path: "",
       client: "",
@@ -42,7 +54,7 @@ export function directoryConfig(distribution: string, client: string): LocalDire
   }
 
   return {
-    path: path.join(os.tmpdir(), "onlyoffice-apps-mcp", "uploads"),
+    path: p,
     client,
   }
 }

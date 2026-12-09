@@ -155,6 +155,10 @@ export const EnvSchema = z.
       string().
       prefault(prefault(spec.serverAllowedHostnames.default)).
       transform(zod.envHostnameList()),
+    [`${envPrefix}${spec.serverAllowedOrigins.env}`]: z.
+      string().
+      prefault(prefault(spec.serverAllowedOrigins.default)).
+      transform(zod.envOriginHostnameList()),
     [`${envPrefix}${spec.serverOpenaiAppsChallenge.env}`]: z.
       string().
       trim().
@@ -338,6 +342,7 @@ export const EnvSchema = z.
       host: o[`${envPrefix}${spec.host.env}`] as string,
       port: o[`${envPrefix}${spec.port.env}`] as number,
       allowedHostnames: o[`${envPrefix}${spec.serverAllowedHostnames.env}`] as string[],
+      allowedOrigins: o[`${envPrefix}${spec.serverAllowedOrigins.env}`] as string[],
       openaiAppsChallenge: o[`${envPrefix}${spec.serverOpenaiAppsChallenge.env}`] as string,
       cors: {
         mcp: {
@@ -452,6 +457,7 @@ export const EnvSchema = z.
           host: o.server.host,
           port: o.server.port,
           allowedHostnames: [],
+          allowedOrigins: [],
           openaiAppsChallenge: "",
           cors: {
             mcp: {

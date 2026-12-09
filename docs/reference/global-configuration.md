@@ -103,7 +103,7 @@ User agent sent in the `User-Agent` header for API requests.
 | | |
 |---|---|
 | **Type** | string |
-| **Default** | `@onlyoffice/docspace-mcp v3.4.1` |
+| **Default** | `@onlyoffice/docspace-mcp v3.5.0` |
 | **Attributes** | trimmable |
 | **Transports** | all |
 
@@ -455,10 +455,41 @@ the token as plain text. If the token is not set, the endpoint is disabled.
 | **Attributes** | trimmable |
 | **Transports** | `sse`, `streamable-http`, `http` |
 
+### DOCSPACE_SERVER_ALLOWED_ORIGINS
+
+The list of allowed origin hostnames for requests to MCP endpoints (e.g.,
+`/sse`, `/messages`, `/mcp`).
+
+Browsers send the `Origin` header with their requests. The server rejects a
+request with `403 Forbidden` when the hostname of its `Origin` header is not
+allowed or the header cannot be parsed, so web pages on other sites cannot
+call tools. Besides the hostnames in this list, the server allows the
+hostnames of the origins listed in [`DOCSPACE_SERVER_CORS_MCP_ORIGIN`], so a
+browser-based MCP client needs its origin listed only there. Requests without
+the `Origin` header, which MCP clients other than browsers send, are not
+affected. Hostnames are compared without the scheme and port. A client that
+runs as a browser extension sends its extension ID as the hostname: list the ID
+to allow one extension, or an entry of the form `<scheme>://*`, such as
+`moz-extension://*`, to allow every extension of that browser. An empty list disables the check, even for the origins listed in
+[`DOCSPACE_SERVER_CORS_MCP_ORIGIN`].
+
+| | |
+|---|---|
+| **Type** | list |
+| **Attributes** | trimmable |
+| **Default** | `localhost,127.0.0.1,[::1]` |
+| **Example** | `example.com,another-example.com` |
+| **Transports** | `sse`, `streamable-http`, `http` |
+
 ### DOCSPACE_SERVER_CORS_MCP_ORIGIN
 
 The list of allowed origins to include in the `Access-Control-Allow-Origin`
 header for CORS requests to MCP endpoints (e.g., `/sse`, `/messages`, `/mcp`).
+
+The hostnames of the listed origins are also allowed by
+[`DOCSPACE_SERVER_ALLOWED_ORIGINS`]. The value `*` adds no hostnames: with it,
+the server responds to CORS requests from any origin, but still rejects
+requests from origins that [`DOCSPACE_SERVER_ALLOWED_ORIGINS`] does not allow.
 
 | | |
 |---|---|
@@ -871,8 +902,8 @@ DOCSPACE_SESSION_INTERVAL=120000 # 2 minutes
 
 This configuration uses HTTP transport with API key authentication and custom
 CORS options. It restricts the allowed origins for CORS requests to a specific
-set of domains. In this shared authentication model, all requests are associated
-with the API key owner.
+set of domains, which also allows these domains to send requests. In this shared
+authentication model, all requests are associated with the API key owner.
 
 ```ini
 DOCSPACE_TRANSPORT=http
@@ -901,4 +932,6 @@ DOCSPACE_SERVER_CORS_MCP_MAX_AGE=1800000 # 30 minutes
 [`DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`]: #docspace_oauth_auth_token_secret_key
 [`DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM`]: #docspace_oauth_state_token_algorithm
 [`DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY`]: #docspace_oauth_state_token_secret_key
+[`DOCSPACE_SERVER_ALLOWED_ORIGINS`]: #docspace_server_allowed_origins
+[`DOCSPACE_SERVER_CORS_MCP_ORIGIN`]: #docspace_server_cors_mcp_origin
 [`DOCSPACE_REQUEST_QUERY`]: #docspace_request_query

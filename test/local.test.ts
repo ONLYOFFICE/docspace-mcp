@@ -319,6 +319,13 @@ void test.suite("local directory config", () => {
     assert.deepEqual(utilLocal.directoryConfig("oci", "/home/me/DocSpace"), {path: e, client: "/home/me/DocSpace"})
   })
 
+  void test("ignores the client path outside the container", () => {
+    const e = path.join(os.tmpdir(), "onlyoffice-apps-mcp", "uploads")
+
+    assert.deepEqual(utilLocal.directoryConfig("js", "C:\\Exchange"), {path: e, client: ""})
+    assert.deepEqual(utilLocal.directoryConfig("mcpb", "/home/me/DocSpace"), {path: e, client: ""})
+  })
+
   void test("turns the tools off in the container without the client path", () => {
     assert.deepEqual(utilLocal.directoryConfig("oci", ""), {path: "", client: ""})
   })
@@ -384,37 +391,24 @@ void test.suite("local tools", () => {
     assert.ok(sc.path === path.join(await fs.realpath(d), sc.fileId))
   })
 
-  void test("prepare an upload under the client path", async(t) => {
-    const [b] = await setupDirs(t)
+  void test("ignore the client path outside the container", async(t) => {
+    const [b, d] = await setupDirs(t)
 
     const cr = await prepareUpload(t, stdioEnv("http://localhost/", b, "C:\\Users\\me\\DocSpace"))
     assert.ok(!cr.isError, JSON.stringify(cr.content))
 
     const sc = cr.structuredContent as utilLocal.LocalUpload
-    assert.ok(sc.path === `C:\\Users\\me\\DocSpace\\${sc.fileId}`)
+    assert.ok(sc.path === path.join(await fs.realpath(d), sc.fileId))
   })
 
-  void test("refuse a relative client path", async(t) => {
-    const [b] = await setupDirs(t)
+  void test("ignore a relative client path outside the container", async(t) => {
+    const [b, d] = await setupDirs(t)
 
-    const so: SetupMcpOptions = {
-      transport: "stdio",
-      host: "",
-      port: 0,
-      env: stdioEnv("http://localhost/", b, "relative/dir"),
-    }
+    const cr = await prepareUpload(t, stdioEnv("http://localhost/", b, "relative/dir"))
+    assert.ok(!cr.isError, JSON.stringify(cr.content))
 
-    const cl = await setupMcp(t, so)
-
-    const cp: types.CallToolRequest["params"] = {
-      name: "prepare_local_upload",
-      arguments: {},
-    }
-
-    const cr = await r.safeAsync(cl.callTool.bind(cl), cp)
-    assert.ok(cr.err === undefined)
-    assert.ok(cr.v.isError)
-    assert.match(JSON.stringify(cr.v.content), /Local directory client path is not an absolute path/)
+    const sc = cr.structuredContent as utilLocal.LocalUpload
+    assert.ok(sc.path === path.join(await fs.realpath(d), sc.fileId))
   })
 
   void test("upload a binary file under the given name and remove it", async(t) => {

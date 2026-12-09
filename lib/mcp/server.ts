@@ -376,7 +376,7 @@ const SetRoomSecurityInputSchema = z.object({
   culture: z.
     string().
     optional().
-    describe("The language of the invitation email, as a portal culture name such as en-US. If omitted, each email is sent in the language of its recipient."),
+    describe("The language of the invitation email sent to people invited by email who have not joined the portal yet, as a portal culture name such as en-US. If omitted, the portal language is used. People already on the portal get the email in the language of their profile."),
   filters: core.SetRoomSecurityFiltersSchema.describe("The filters to apply to the room security info."),
 })
 

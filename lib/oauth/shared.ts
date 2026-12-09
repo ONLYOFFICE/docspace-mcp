@@ -3,7 +3,16 @@
  * @mergeModuleWith oauth
  */
 
+import crypto from "node:crypto"
 import * as z from "zod"
+
+/**
+ * {@link https://www.rfc-editor.org/rfc/rfc5869 | RFC 5869 Reference}
+ */
+export function deriveSecretKey(secret: string, info: string): string {
+  const k = crypto.hkdfSync("sha256", secret, "", info, 32)
+  return Buffer.from(k).toString("base64url")
+}
 
 /**
  * {@link https://www.rfc-editor.org/rfc/rfc7515#section-4.1 | RFC 7515 Reference}

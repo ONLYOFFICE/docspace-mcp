@@ -156,6 +156,10 @@ export const EnvSchema = z.
       string().
       prefault(prefault(spec.serverAllowedHostnames.default)).
       transform(zod.envHostnameList()),
+    [`${envPrefix}${spec.serverAllowedOrigins.env}`]: z.
+      string().
+      prefault(prefault(spec.serverAllowedOrigins.default)).
+      transform(zod.envOriginHostnameList()),
     [`${envPrefix}${spec.serverOpenaiAppsChallenge.env}`]: z.
       string().
       trim().
@@ -339,6 +343,7 @@ export const EnvSchema = z.
       host: o[`${envPrefix}${spec.host.env}`] as string,
       port: o[`${envPrefix}${spec.port.env}`] as number,
       allowedHostnames: o[`${envPrefix}${spec.serverAllowedHostnames.env}`] as string[],
+      allowedOrigins: o[`${envPrefix}${spec.serverAllowedOrigins.env}`] as string[],
       openaiAppsChallenge: o[`${envPrefix}${spec.serverOpenaiAppsChallenge.env}`] as string,
       cors: {
         mcp: {
@@ -453,6 +458,7 @@ export const EnvSchema = z.
           host: o.server.host,
           port: o.server.port,
           allowedHostnames: [],
+          allowedOrigins: [],
           openaiAppsChallenge: "",
           cors: {
             mcp: {
@@ -696,6 +702,42 @@ export const EnvSchema = z.
       const i: z.core.$ZodSuperRefineIssue = {
         code: "custom",
         message: "No server base URL",
+      }
+      c.addIssue(i)
+    }
+
+    if (
+      (
+        o.mcp.transport === "sse" ||
+        o.mcp.transport === "streamable-http" ||
+        o.mcp.transport === "http"
+      ) &&
+      o.api.oauth.baseUrl &&
+      !o.api.oauth.clientSecret &&
+      o.oauth.authToken.algorithm &&
+      !o.oauth.authToken.secretKey
+    ) {
+      const i: z.core.$ZodSuperRefineIssue = {
+        code: "custom",
+        message: "No OAuth auth token secret key",
+      }
+      c.addIssue(i)
+    }
+
+    if (
+      (
+        o.mcp.transport === "sse" ||
+        o.mcp.transport === "streamable-http" ||
+        o.mcp.transport === "http"
+      ) &&
+      o.api.oauth.baseUrl &&
+      !o.api.oauth.clientSecret &&
+      o.oauth.stateToken.algorithm &&
+      !o.oauth.stateToken.secretKey
+    ) {
+      const i: z.core.$ZodSuperRefineIssue = {
+        code: "custom",
+        message: "No OAuth state token secret key",
       }
       c.addIssue(i)
     }

@@ -314,6 +314,48 @@ export function envHostnameList(): (v: string, c: z.RefinementCtx) => string[] |
   }
 }
 
+export function envOriginHostnameList(): (v: string, c: z.RefinementCtx) => string[] | never {
+  const hl = envHostnameList()
+
+  return (v, c) => {
+    const a: string[] = []
+    const h: string[] = []
+
+    for (const e of v.split(",")) {
+      const t = e.trim()
+      if (!t) {
+        continue
+      }
+
+      const m = /^([a-z][a-z0-9+.-]*):\/\/\*$/.exec(t)
+      if (!m) {
+        h.push(t)
+        continue
+      }
+
+      if (m[1] === "http" || m[1] === "https") {
+        c.addIssue({
+          code: "custom",
+          message: `Expected a hostname or a wildcard for a scheme other than http and https, but got ${e}`,
+        })
+        continue
+      }
+
+      if (!a.includes(t)) {
+        a.push(t)
+      }
+    }
+
+    for (const e of hl(h.join(","), c)) {
+      if (!a.includes(e)) {
+        a.push(e)
+      }
+    }
+
+    return a
+  }
+}
+
 export function envUrlList(): (v: string, c: z.RefinementCtx) => string[] | never {
   return (v, c) => {
     const a: string[] = []

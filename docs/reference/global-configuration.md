@@ -266,7 +266,7 @@ TTL for OAuth access tokens in milliseconds. Set to `0` to disable token expirat
 
 ### DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY
 
-Secret key for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM`. Set to an empty string to disable token signing.
+Secret key for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM`. When empty, the key is derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required. To disable token signing, set `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM` to an empty string.
 
 | | |
 |---|---|
@@ -301,7 +301,7 @@ TTL for OAuth state tokens in milliseconds. Set to `0` to disable token expirati
 
 ### DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY
 
-Secret key for signing OAuth state tokens. Used together with `DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM`. Set to an empty string to disable state token signing.
+Secret key for signing OAuth state tokens. Used together with `DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM`. When empty, the key is derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required. To disable state token signing, set `DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM` to an empty string.
 
 | | |
 |---|---|

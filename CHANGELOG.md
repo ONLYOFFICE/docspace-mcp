@@ -119,6 +119,18 @@ Changelog] format and adhering to [Semantic Versioning].
   could pass the destination folder in it and move that folder instead
   ([ba8ed7f]).
 
+### Security
+
+- Derive the keys for signing OAuth auth and state tokens from
+  `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256 when
+  `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY` or
+  `DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY` is not set, as the OAuth proxy of
+  FastMCP does. Both keys default to an empty string, and with an empty key the
+  server silently signed and verified these tokens with the `none` algorithm,
+  so anyone could forge them. Without the client secret the server now refuses
+  to start until the keys are set. Signing is disabled only when the algorithm
+  is set to an empty string.
+
 ## [3.4.1] - 2026-11-19
 
 ### Changed

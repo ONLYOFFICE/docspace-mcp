@@ -96,9 +96,12 @@ Changelog] format and adhering to [Semantic Versioning].
   every toolset available globally. Before, it was rejected and the session
   was not created unless `DOCSPACE_TOOLSETS` was `all` ([fcbdf2f]).
 - Pass the `culture` option of the `set_room_security` tool to ONLYOFFICE Apps,
-  so the invitation email uses the requested language rather than the language
-  of each recipient. The tool accepted the option but never sent it. Its
-  description now gives the expected format, such as `en-US` ([7e5e282]).
+  so the invitation email to people invited by email who have not joined the
+  portal yet uses the requested language rather than the portal language.
+  People already on the portal get the email in the language of their profile
+  whatever the option. The tool accepted the option but never sent it. Its
+  description now gives the expected format, such as `en-US`, and which emails
+  the option applies to ([7e5e282]).
 - Send `Templates` instead of `Template` in the `searchArea` filter of the
   `get_rooms_folder` tool. ONLYOFFICE Apps rejected `Template`, so room
   templates could not be listed. The filter now describes each search area.

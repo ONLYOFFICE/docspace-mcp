@@ -365,6 +365,16 @@ docker run --interactive --rm \
   onlyoffice/docspace-mcp
 ```
 
+On Linux, create the directory as your own user before the first run. Docker creates a missing host directory owned by `root`, and the AI client cannot save files to it. Use `--mount` instead of `--volume`, so that a missing directory stops the container with an error instead of being created:
+
+```sh
+mkdir -p "/home/me/ONLYOFFICE Apps MCP"
+docker run --interactive --rm \
+  --mount "type=bind,source=/home/me/ONLYOFFICE Apps MCP,target=/tmp/onlyoffice-apps-mcp/uploads" \
+  --env DOCSPACE_LOCAL_DIRECTORY_CLIENT="/home/me/ONLYOFFICE Apps MCP" \
+  onlyoffice/docspace-mcp
+```
+
 The `prepare_local_upload` tool returns file paths under this path instead of the paths inside the container. The server removes uploaded files from the mounted directory, so mount a separate directory for exchanging files.
 
 | | |

@@ -574,6 +574,21 @@ export type SetupMcpOptions = {
   host: string
   port: number
   env: Record<string, string>
+  distribution?: string
+}
+
+function stdioArgs(distribution: string | undefined): string[] {
+  if (!distribution) {
+    return ["./bin/onlyoffice-docspace-mcp.js"]
+  }
+
+  // The bundle has the distribution built in, but the sources read it from
+  // the global that scripts/build-app.ts would replace.
+  return [
+    "--import",
+    `data:text/javascript,globalThis.ONLYOFFICE_DISTRIBUTION=${JSON.stringify(distribution)}`,
+    "./app/main.ts",
+  ]
 }
 
 export async function setupMcp(t: test.TestContext, o: SetupMcpOptions): Promise<client.Client> {
@@ -595,12 +610,14 @@ export async function setupMcp(t: test.TestContext, o: SetupMcpOptions): Promise
   if (o.transport === "stdio") {
     const to: stdio.StdioServerParameters = {
       command: "node",
-      args: ["./bin/onlyoffice-docspace-mcp.js"],
+      args: stdioArgs(o.distribution),
       env: o.env,
     }
 
     tr = new stdio.StdioClientTransport(to)
   } else {
+    assert.ok(!o.distribution)
+
     const so: childProcess.SpawnOptions = {
       env: {
         ...process.env,

@@ -348,12 +348,13 @@ function stdioEnv(base: string, tmp: string, client?: string): Record<string, st
   return e
 }
 
-async function prepareUpload(t: test.TestContext, env: Record<string, string>): Promise<types.CallToolResult> {
+async function prepareUpload(t: test.TestContext, env: Record<string, string>, distribution?: string): Promise<types.CallToolResult> {
   const so: SetupMcpOptions = {
     transport: "stdio",
     host: "",
     port: 0,
     env,
+    distribution,
   }
 
   const cl = await setupMcp(t, so)
@@ -409,6 +410,40 @@ void test.suite("local tools", () => {
 
     const sc = cr.structuredContent as utilLocal.LocalUpload
     assert.ok(sc.path === path.join(await fs.realpath(d), sc.fileId))
+  })
+
+  void test("prepare an upload under the client path in the container", async(t) => {
+    const [b] = await setupDirs(t)
+
+    const cr = await prepareUpload(t, stdioEnv("http://localhost/", b, "C:\\Users\\me\\DocSpace"), "oci")
+    assert.ok(!cr.isError, JSON.stringify(cr.content))
+
+    const sc = cr.structuredContent as utilLocal.LocalUpload
+    assert.ok(sc.path === `C:\\Users\\me\\DocSpace\\${sc.fileId}`)
+  })
+
+  void test("refuse a relative client path in the container", async(t) => {
+    const [b] = await setupDirs(t)
+
+    const so: SetupMcpOptions = {
+      transport: "stdio",
+      host: "",
+      port: 0,
+      env: stdioEnv("http://localhost/", b, "relative/dir"),
+      distribution: "oci",
+    }
+
+    const cl = await setupMcp(t, so)
+
+    const cp: types.CallToolRequest["params"] = {
+      name: "prepare_local_upload",
+      arguments: {},
+    }
+
+    const cr = await r.safeAsync(cl.callTool.bind(cl), cp)
+    assert.ok(cr.err === undefined)
+    assert.ok(cr.v.isError)
+    assert.match(JSON.stringify(cr.v.content), /Local directory client path is not an absolute path/)
   })
 
   void test("upload a binary file under the given name and remove it", async(t) => {

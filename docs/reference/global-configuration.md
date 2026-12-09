@@ -103,7 +103,7 @@ User agent sent in the `User-Agent` header for API requests.
 | | |
 |---|---|
 | **Type** | string |
-| **Default** | `@onlyoffice/docspace-mcp v3.4.1` |
+| **Default** | `@onlyoffice/docspace-mcp v3.5.0` |
 | **Attributes** | trimmable |
 | **Transports** | all |
 

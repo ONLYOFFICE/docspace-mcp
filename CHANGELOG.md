@@ -146,6 +146,11 @@ Changelog] format and adhering to [Semantic Versioning].
   so anyone could forge them. Without the client secret the server now refuses
   to start until the keys are set. Signing is disabled only when the algorithm
   is set to an empty string ([1603b2d]).
+- Update the dependencies bundled into the server to address known
+  vulnerabilities: `@modelcontextprotocol/sdk` to v1.32.2, `express` to
+  v5.3.0, `express-rate-limit` to v8.7.5 and `zod` to v4.6.7, and their
+  dependencies `body-parser` to v2.4.0, `qs` to v6.17.2, `ip-address` to
+  v10.7.7 and `fast-uri` to v3.1.9 ([4f7a171]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -541,6 +546,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[4f7a171]: https://github.com/onlyoffice/docspace-mcp/commit/4f7a1711675bf8f4f4a5f3beaaf2ed428bdf8bfc/
 [1603b2d]: https://github.com/onlyoffice/docspace-mcp/commit/1603b2d9b8288a14c1933532d526668096833861/
 [09acf2d]: https://github.com/onlyoffice/docspace-mcp/commit/09acf2d1f00f15d6500f1fc96374639eed0bc747/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/

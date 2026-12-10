@@ -125,7 +125,7 @@ Changelog] format and adhering to [Semantic Versioning].
   vulnerabilities: `@modelcontextprotocol/sdk` to v1.32.2, `express` to
   v5.3.0, `express-rate-limit` to v8.7.5 and `zod` to v4.6.7, and their
   dependencies `body-parser` to v2.4.0, `qs` to v6.17.2, `ip-address` to
-  v10.7.7 and `fast-uri` to v3.1.9.
+  v10.7.7 and `fast-uri` to v3.1.9 ([4f7a171]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -520,6 +520,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[4f7a171]: https://github.com/onlyoffice/docspace-mcp/commit/4f7a1711675bf8f4f4a5f3beaaf2ed428bdf8bfc/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/

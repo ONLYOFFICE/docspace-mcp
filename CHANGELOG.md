@@ -119,6 +119,14 @@ Changelog] format and adhering to [Semantic Versioning].
   could pass the destination folder in it and move that folder instead
   ([ba8ed7f]).
 
+### Security
+
+- Update the dependencies bundled into the server to address known
+  vulnerabilities: `@modelcontextprotocol/sdk` to v1.32.2, `express` to
+  v5.3.0, `express-rate-limit` to v8.7.5 and `zod` to v4.6.7, and their
+  dependencies `body-parser` to v2.4.0, `qs` to v6.17.2, `ip-address` to
+  v10.7.7 and `fast-uri` to v3.1.9.
+
 ## [3.4.1] - 2026-11-19
 
 ### Changed

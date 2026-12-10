@@ -348,7 +348,9 @@ Every upload gets a file name of its own, so that conversations that run at the 
 2. The AI saves or copies the file to that path.
 3. `upload_local_file` takes the ID of the room or folder, the file ID and the name to give the file on the portal, uploads the file and removes it from the directory.
 
-Files left by uploads that never happened or failed are removed a day after their last change. The tools refuse links that lead outside the directory and files larger than 100 MiB.
+The AI client may ask you to allow access to this directory. Allow it once: the directory stays the same for all uploads.
+
+Files left by uploads that never happened or failed are removed by a later `prepare_local_upload` call once a day has passed since their last change. The tools refuse links that lead outside the directory and files larger than 100 MiB.
 
 The tools are available only on the `stdio` transport, so a server shared over HTTP never reads local files and does not offer them. To turn the tools off, list them in [`DOCSPACE_DISABLED_TOOLS`](#docspace_disabled_tools).
 
@@ -360,8 +362,18 @@ Mount a separate directory for exchanging files at `/tmp/onlyoffice-apps-mcp/upl
 
 ```sh
 docker run --interactive --rm \
-  --volume "C:\Users\me\Documents\DocSpace:/tmp/onlyoffice-apps-mcp/uploads" \
-  --env DOCSPACE_LOCAL_DIRECTORY_CLIENT="C:\Users\me\Documents\DocSpace" \
+  --volume "C:\Users\me\Documents\ONLYOFFICE Apps MCP:/tmp/onlyoffice-apps-mcp/uploads" \
+  --env DOCSPACE_LOCAL_DIRECTORY_CLIENT="C:\Users\me\Documents\ONLYOFFICE Apps MCP" \
+  onlyoffice/docspace-mcp
+```
+
+On Linux, create the directory as your own user before the first run. Docker creates a missing host directory owned by `root`, and the AI client cannot save files to it. Use `--mount` instead of `--volume`, so that a missing directory stops the container with an error instead of being created:
+
+```sh
+mkdir -p "/home/me/ONLYOFFICE Apps MCP"
+docker run --interactive --rm \
+  --mount "type=bind,source=/home/me/ONLYOFFICE Apps MCP,target=/tmp/onlyoffice-apps-mcp/uploads" \
+  --env DOCSPACE_LOCAL_DIRECTORY_CLIENT="/home/me/ONLYOFFICE Apps MCP" \
   onlyoffice/docspace-mcp
 ```
 
@@ -371,7 +383,7 @@ The `prepare_local_upload` tool returns file paths under this path instead of th
 |---|---|
 | **Type** | absolute path, Windows or POSIX |
 | **Default** | none, the local file tools are off in the Docker image |
-| **Example** | `C:\Users\me\Documents\DocSpace` |
+| **Example** | `C:\Users\me\Documents\ONLYOFFICE Apps MCP` |
 | **Attributes** | trimmable |
 | **Transports** | `stdio` |
 | **Distributions** | Docker image |

@@ -86,11 +86,12 @@ Changelog] format and adhering to [Semantic Versioning].
   `upload_local_file` takes the folder ID, the file ID and the name to give
   the file, like `upload_file` takes the folder ID and the file name, and
   removes the local file once it is uploaded. Files of abandoned uploads are
-  removed after a day. Symbolic links that lead outside the directory, hard
-  links and files larger than 100 MiB are refused, even when the file is
-  replaced with a link after the check. In the Docker image the tools are available only
-  when a host directory is mounted as the uploads directory and its host path
-  is passed in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
+  removed by a later `prepare_local_upload` call once they are a day old.
+  Symbolic links that lead outside the directory, hard links and files larger
+  than 100 MiB are refused, even when the file is replaced with a link after
+  the check. In the Docker image the tools are available only when a host
+  directory is mounted as the uploads directory and its host path is passed
+  in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
   `prepare_local_upload` returns the file paths ([6b23e2e]).
 - Support form spaces of the Forms app, called Form Filling rooms before
   ONLYOFFICE Apps 4.0, in the `rooms` toolset. Since 4.0 the portal lists them
@@ -207,9 +208,12 @@ Changelog] format and adhering to [Semantic Versioning].
   every toolset available globally. Before, it was rejected and the session
   was not created unless `DOCSPACE_TOOLSETS` was `all` ([fcbdf2f]).
 - Pass the `culture` option of the `set_room_security` tool to ONLYOFFICE Apps,
-  so the invitation email uses the requested language rather than the language
-  of each recipient. The tool accepted the option but never sent it. Its
-  description now gives the expected format, such as `en-US` ([7e5e282]).
+  so the invitation email to people invited by email who have not joined the
+  portal yet uses the requested language rather than the portal language.
+  People already on the portal get the email in the language of their profile
+  whatever the option. The tool accepted the option but never sent it. Its
+  description now gives the expected format, such as `en-US`, and which emails
+  the option applies to ([7e5e282], [5e0cf25]).
 - Send `Templates` instead of `Template` in the `searchArea` filter of the
   `get_rooms_folder` tool. ONLYOFFICE Apps rejected `Template`, so room
   templates could not be listed. The filter now describes each search area.
@@ -229,6 +233,14 @@ Changelog] format and adhering to [Semantic Versioning].
   to move. It was described as the folders to move the items to, so a model
   could pass the destination folder in it and move that folder instead
   ([ba8ed7f]).
+
+### Security
+
+- Update the dependencies bundled into the server to address known
+  vulnerabilities: `@modelcontextprotocol/sdk` to v1.32.2, `express` to
+  v5.3.0, `express-rate-limit` to v8.7.5 and `zod` to v4.6.7, and their
+  dependencies `body-parser` to v2.4.0, `qs` to v6.17.2, `ip-address` to
+  v10.7.7 and `fast-uri` to v3.1.9 ([4f7a171]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -626,6 +638,7 @@ There are no noticeable changes in version [3.0.1].
 [fcc7277]: https://github.com/onlyoffice/docspace-mcp/commit/fcc7277a0a684fd95056f342f9e216a3c70efc2b/
 [3e872dc]: https://github.com/onlyoffice/docspace-mcp/commit/3e872dcdee3a2c5185c11d90d895028f38848470/
 [b0ac900]: https://github.com/onlyoffice/docspace-mcp/commit/b0ac900c60110116483452d79de0192c187ec85e/
+[4f7a171]: https://github.com/onlyoffice/docspace-mcp/commit/4f7a1711675bf8f4f4a5f3beaaf2ed428bdf8bfc/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/
@@ -637,6 +650,7 @@ There are no noticeable changes in version [3.0.1].
 [84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/
 [fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/
 [7e5e282]: https://github.com/onlyoffice/docspace-mcp/commit/7e5e2827986e6f7b224ba8c53715492fd9d59748/
+[5e0cf25]: https://github.com/onlyoffice/docspace-mcp/commit/5e0cf25186abb6f2428ca3d75ddd9872296899bb/
 [cabffba]: https://github.com/onlyoffice/docspace-mcp/commit/cabffba6ac858db68f87e00828edc018acee5c47/
 [f54d135]: https://github.com/onlyoffice/docspace-mcp/commit/f54d1355b6cfa1e42705a7ee344631750e03d150/
 [3dbe135]: https://github.com/onlyoffice/docspace-mcp/commit/3dbe1355b347ec374c8a23a3ddc06ca584998e23/

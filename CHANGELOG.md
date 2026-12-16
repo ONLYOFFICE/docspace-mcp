@@ -118,6 +118,12 @@ Changelog] format and adhering to [Semantic Versioning].
   to move. It was described as the folders to move the items to, so a model
   could pass the destination folder in it and move that folder instead
   ([ba8ed7f]).
+- Make the SSE transport work. Since it was added in version 3.0.0, the server
+  had answered every message with `400 Bad Request`, because it expected the
+  session ID in the `Mcp-Session-Id` header rather than in the `sessionId`
+  parameter of the URL it gives to the client, and read the request body twice.
+  Tool calls are also no longer aborted once their message is accepted. The
+  session ID in the URL is not written to the log.
 
 ## [3.4.1] - 2026-11-19
 

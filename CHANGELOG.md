@@ -130,7 +130,8 @@ Changelog] format and adhering to [Semantic Versioning].
   and the session uses the token of the latest request, so tools no longer fail
   with `401 Unauthorized` after the client refreshes the token. With other
   credentials, a session accepts only the credentials it was created with.
-  Session IDs are written to the log as a short hash.
+  Session IDs are written to the log as a short hash
+  ([a38556f]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -525,6 +526,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[a38556f]: https://github.com/onlyoffice/docspace-mcp/commit/a38556fef098f03b9edc512fc36f55b7f5576d38/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/

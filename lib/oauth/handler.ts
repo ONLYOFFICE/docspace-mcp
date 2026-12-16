@@ -31,6 +31,7 @@ export const handlerResponseHeaders: string[] = [
 
 export type Oauth = {
   aud: string
+  sub: string
   token: string
 }
 
@@ -219,6 +220,7 @@ export function handler(config: HandlerConfig): r.Result<express.Handler, Error>
 
     req[oauthKey] = {
       aud: au.v.href,
+      sub: id.sub ?? "",
       token: tt,
     }
 

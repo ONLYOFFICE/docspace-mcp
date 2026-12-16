@@ -29,6 +29,11 @@ type Start = {
   cleanup(): Promise<r.Result<void, Error>>
 }
 
+type SessionProtocol = {
+  owner: auth.SessionOwner
+  connect: utilMcp.Protocol["connect"]
+}
+
 async function main(): Promise<void> {
   const l = new utilLogger.Logger(process.stdout, process.stderr)
 
@@ -454,7 +459,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
   const or = new officeApi.Reference(orc)
 
-  const create = (req: express.Request): r.Result<utilMcp.Protocol, Error> => {
+  const create = (req: express.Request): r.Result<SessionProtocol, Error> => {
     const s = sp.parse(req)
     if (s.err) {
       return r.error(new Error("Parsing settings", {cause: s.err}))
@@ -509,10 +514,12 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       cc.baseUrl = req[auth.authKey].baseUrl
     }
 
+    const owner = new auth.SessionOwner(req)
+
     let c = new apiCore.Client(cc)
 
     if (req[oauth.oauthKey]) {
-      c = c.withBearerAuth(req[oauth.oauthKey].token)
+      c = c.withBearerAuth(owner.oauthToken.bind(owner))
     }
 
     if (req[auth.authKey] && req[auth.authKey].auth) {
@@ -592,7 +599,12 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       }
     }
 
-    return r.ok(mp)
+    const p: SessionProtocol = {
+      owner,
+      connect: mp.connect.bind(mp),
+    }
+
+    return r.ok(p)
   }
 
   let sseSessions: mcp.Sessions | undefined

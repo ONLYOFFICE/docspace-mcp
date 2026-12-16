@@ -149,6 +149,17 @@ Changelog] format and adhering to [Semantic Versioning].
 
 ### Security
 
+- Bind HTTP sessions to the user who created them. A request with valid
+  credentials of one user and the `Mcp-Session-Id` of another user's session
+  was executed with the credentials of the session, so a user who knew the ID
+  could act as its owner, read its event stream and close it. Such requests are
+  now answered with `404 Not Found`, as for a session that does not exist. With
+  OAuth, the user is identified by the subject and the audience of the token,
+  and the session uses the token of the latest request, so tools no longer fail
+  with `401 Unauthorized` after the client refreshes the token. With other
+  credentials, a session accepts only the credentials it was created with.
+  Session IDs are written to the log as a short hash
+  ([a38556f]).
 - Update the dependencies bundled into the server to address known
   vulnerabilities: `@modelcontextprotocol/sdk` to v1.32.2, `express` to
   v5.3.0, `express-rate-limit` to v8.7.5 and `zod` to v4.6.7, and their
@@ -548,6 +559,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[a38556f]: https://github.com/onlyoffice/docspace-mcp/commit/a38556fef098f03b9edc512fc36f55b7f5576d38/
 [352a778]: https://github.com/onlyoffice/docspace-mcp/commit/352a7783b233f0641c37bac59b720aaffa03829b/
 [4f7a171]: https://github.com/onlyoffice/docspace-mcp/commit/4f7a1711675bf8f4f4a5f3beaaf2ed428bdf8bfc/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/

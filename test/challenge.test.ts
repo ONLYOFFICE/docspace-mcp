@@ -21,6 +21,8 @@ async function setup(t: test.TestContext, e: object): Promise<net.AddressInfo> {
       DOCSPACE_HOST: a.v.address,
       DOCSPACE_PORT: `${a.v.port}`,
       DOCSPACE_OAUTH_BASE_URL: "http://localhost/",
+      DOCSPACE_OAUTH_CLIENT_ID: "xxx",
+      DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
       DOCSPACE_SERVER_ALLOWED_HOSTNAMES: `[${a.v.address}]`,
       DOCSPACE_SERVER_BASE_URL: `http://[${a.v.address}]:${a.v.port}/`,
       ...e,

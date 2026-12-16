@@ -9,6 +9,15 @@ on:
       - lib/**
       - package.json
   workflow_dispatch:
+    inputs:
+      remote_io:
+        description: Tag the image for mcp.onlyoffice.io
+        type: boolean
+        default: false
+      docspace_io:
+        description: Tag the image for docspace.io
+        type: boolean
+        default: false
 
 jobs:
   build:
@@ -114,10 +123,13 @@ jobs:
         with:
           images: index.docker.io/${{env.DOCKERHUB_NAMESPACE}}/${{env.DOCKERHUB_REPOSITORY}}
           labels: ${{steps.labels.outputs.labels}}
+          # Gitea passes boolean inputs as strings, GitHub as booleans
           tags: |
             type=sha,format=short
             type=sha,format=long
             type=raw,value=latest
+            type=raw,value=remote-io,enable=${{inputs.remote_io == true || inputs.remote_io == 'true'}}
+            type=raw,value=docspace-io,enable=${{inputs.docspace_io == true || inputs.docspace_io == 'true'}}
 
       - name: Publish Image
         uses: docker/build-push-action@v6

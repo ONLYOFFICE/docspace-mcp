@@ -14,6 +14,7 @@ import type {SessionOwner} from "./sessions.ts"
 
 export type StreamableServerConfig = {
   allowedHostnames: string[]
+  allowedOrigins: string[]
   corsOrigin: string[]
   corsMaxAge: number
   corsAllowedHeaders: string[]
@@ -41,6 +42,7 @@ export type StreamableServerTransports = {
 
 export class StreamableServer {
   private allowedHostnames: string[]
+  private allowedOrigins: string[]
   private corsOrigin: string[]
   private corsMaxAge: number
   private corsAllowedHeaders: string[]
@@ -53,6 +55,7 @@ export class StreamableServer {
 
   constructor(config: StreamableServerConfig) {
     this.allowedHostnames = config.allowedHostnames
+    this.allowedOrigins = config.allowedOrigins
     this.corsOrigin = config.corsOrigin
     this.corsMaxAge = config.corsMaxAge
     this.corsAllowedHeaders = config.corsAllowedHeaders
@@ -82,6 +85,20 @@ export class StreamableServer {
             id: null,
           }
 
+          res.json(er)
+        }))
+      }
+    }
+
+    const allowedOrigins = (r: express.Router): void => {
+      if (this.allowedOrigins.length !== 0) {
+        const a = [
+          ...this.allowedOrigins,
+          ...utilExpress.originHostnames(this.corsOrigin),
+        ]
+
+        r.use(utilExpress.allowedOrigins(a, (_, res, err) => {
+          const er = new errors.JsonrpcError(-32000, errors.format(err)).toObject()
           res.json(er)
         }))
       }
@@ -141,6 +158,7 @@ export class StreamableServer {
 
       allowedHostnames(r)
       cors(r)
+      allowedOrigins(r)
 
       r.use(...this.handlers)
 

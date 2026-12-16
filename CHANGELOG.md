@@ -3,7 +3,7 @@
 This document records all notable changes to the project, following the [Keep a
 Changelog] format and adhering to [Semantic Versioning].
 
-## [Unreleased]
+## [3.5.0] - 2026-12-07
 
 ### Added
 
@@ -19,11 +19,12 @@ Changelog] format and adhering to [Semantic Versioning].
   `upload_local_file` takes the folder ID, the file ID and the name to give
   the file, like `upload_file` takes the folder ID and the file name, and
   removes the local file once it is uploaded. Files of abandoned uploads are
-  removed after a day. Symbolic links that lead outside the directory, hard
-  links and files larger than 100 MiB are refused, even when the file is
-  replaced with a link after the check. In the Docker image the tools are available only
-  when a host directory is mounted as the uploads directory and its host path
-  is passed in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
+  removed by a later `prepare_local_upload` call once they are a day old.
+  Symbolic links that lead outside the directory, hard links and files larger
+  than 100 MiB are refused, even when the file is replaced with a link after
+  the check. In the Docker image the tools are available only when a host
+  directory is mounted as the uploads directory and its host path is passed
+  in the new `DOCSPACE_LOCAL_DIRECTORY_CLIENT` option, under which
   `prepare_local_upload` returns the file paths ([6b23e2e]).
 - Support form spaces of the Forms app, called Form Filling rooms before
   ONLYOFFICE Apps 4.0, in the `rooms` toolset. Since 4.0 the portal lists them
@@ -96,9 +97,12 @@ Changelog] format and adhering to [Semantic Versioning].
   every toolset available globally. Before, it was rejected and the session
   was not created unless `DOCSPACE_TOOLSETS` was `all` ([fcbdf2f]).
 - Pass the `culture` option of the `set_room_security` tool to ONLYOFFICE Apps,
-  so the invitation email uses the requested language rather than the language
-  of each recipient. The tool accepted the option but never sent it. Its
-  description now gives the expected format, such as `en-US` ([7e5e282]).
+  so the invitation email to people invited by email who have not joined the
+  portal yet uses the requested language rather than the portal language.
+  People already on the portal get the email in the language of their profile
+  whatever the option. The tool accepted the option but never sent it. Its
+  description now gives the expected format, such as `en-US`, and which emails
+  the option applies to ([7e5e282], [5e0cf25]).
 - Send `Templates` instead of `Template` in the `searchArea` filter of the
   `get_rooms_folder` tool. ONLYOFFICE Apps rejected `Template`, so room
   templates could not be listed. The filter now describes each search area.
@@ -138,6 +142,32 @@ Changelog] format and adhering to [Semantic Versioning].
   credentials, a session accepts only the credentials it was created with.
   Session IDs are written to the log as a short hash
   ([a38556f]).
+- Add the `DOCSPACE_SERVER_ALLOWED_ORIGINS` option, which rejects requests to
+  the MCP endpoints with `403 Forbidden` when the hostname of their `Origin`
+  header is not allowed, as the MCP specification requires. With the HTTP
+  transport and server credentials, any web page opened in a browser that
+  could reach the server could call tools as the owner of those credentials
+  and read the results, because the default of
+  `DOCSPACE_SERVER_CORS_MCP_ORIGIN` is `*`. By default only `localhost`,
+  `127.0.0.1` and `[::1]` are allowed, and the hostnames of the origins listed
+  in `DOCSPACE_SERVER_CORS_MCP_ORIGIN` are allowed as well, as in
+  `createMcpHandler` of Cloudflare Agents. Requests without the `Origin`
+  header, which MCP clients other than browsers send, are not affected
+  ([09acf2d]).
+- Derive the keys for signing OAuth auth and state tokens from
+  `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256 when
+  `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY` or
+  `DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY` is not set, as the OAuth proxy of
+  FastMCP does. Both keys default to an empty string, and with an empty key the
+  server silently signed and verified these tokens with the `none` algorithm,
+  so anyone could forge them. Without the client secret the server now refuses
+  to start until the keys are set. Signing is disabled only when the algorithm
+  is set to an empty string ([1603b2d]).
+- Update the dependencies bundled into the server to address known
+  vulnerabilities: `@modelcontextprotocol/sdk` to v1.32.2, `express` to
+  v5.3.0, `express-rate-limit` to v8.7.5 and `zod` to v4.6.7, and their
+  dependencies `body-parser` to v2.4.0, `qs` to v6.17.2, `ip-address` to
+  v10.7.7 and `fast-uri` to v3.1.9 ([4f7a171]).
 
 ## [3.4.1] - 2026-11-19
 
@@ -511,7 +541,8 @@ There are no noticeable changes in version [3.0.1].
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
-[Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.1...HEAD/
+[Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.0...HEAD/
+[3.5.0]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.1...v3.5.0/
 [3.4.1]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.0...v3.4.1/
 [3.4.0]: https://github.com/onlyoffice/docspace-mcp/compare/v3.3.1...v3.4.0/
 [3.3.1]: https://github.com/onlyoffice/docspace-mcp/compare/v3.3.0...v3.3.1/
@@ -534,6 +565,9 @@ There are no noticeable changes in version [3.0.1].
 
 [a38556f]: https://github.com/onlyoffice/docspace-mcp/commit/a38556fef098f03b9edc512fc36f55b7f5576d38/
 [352a778]: https://github.com/onlyoffice/docspace-mcp/commit/352a7783b233f0641c37bac59b720aaffa03829b/
+[4f7a171]: https://github.com/onlyoffice/docspace-mcp/commit/4f7a1711675bf8f4f4a5f3beaaf2ed428bdf8bfc/
+[1603b2d]: https://github.com/onlyoffice/docspace-mcp/commit/1603b2d9b8288a14c1933532d526668096833861/
+[09acf2d]: https://github.com/onlyoffice/docspace-mcp/commit/09acf2d1f00f15d6500f1fc96374639eed0bc747/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/
@@ -545,6 +579,7 @@ There are no noticeable changes in version [3.0.1].
 [84df380]: https://github.com/onlyoffice/docspace-mcp/commit/84df3803da0db876ce4d8e5da62ffa1e5f2a45c0/
 [fcbdf2f]: https://github.com/onlyoffice/docspace-mcp/commit/fcbdf2f79867df468a362a738265a35837b167ca/
 [7e5e282]: https://github.com/onlyoffice/docspace-mcp/commit/7e5e2827986e6f7b224ba8c53715492fd9d59748/
+[5e0cf25]: https://github.com/onlyoffice/docspace-mcp/commit/5e0cf25186abb6f2428ca3d75ddd9872296899bb/
 [cabffba]: https://github.com/onlyoffice/docspace-mcp/commit/cabffba6ac858db68f87e00828edc018acee5c47/
 [f54d135]: https://github.com/onlyoffice/docspace-mcp/commit/f54d1355b6cfa1e42705a7ee344631750e03d150/
 [3dbe135]: https://github.com/onlyoffice/docspace-mcp/commit/3dbe1355b347ec374c8a23a3ddc06ca584998e23/

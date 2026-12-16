@@ -5,6 +5,7 @@
 
 import path from "node:path"
 import * as z from "zod"
+import * as meta from "../meta.ts"
 import * as zod from "../util/zod.ts"
 import * as spec from "./spec.ts"
 import type {ResolveToolsOptions} from "./tools.ts"
@@ -155,6 +156,10 @@ export const EnvSchema = z.
       string().
       prefault(prefault(spec.serverAllowedHostnames.default)).
       transform(zod.envHostnameList()),
+    [`${envPrefix}${spec.serverAllowedOrigins.env}`]: z.
+      string().
+      prefault(prefault(spec.serverAllowedOrigins.default)).
+      transform(zod.envOriginHostnameList()),
     [`${envPrefix}${spec.serverOpenaiAppsChallenge.env}`]: z.
       string().
       trim().
@@ -338,6 +343,7 @@ export const EnvSchema = z.
       host: o[`${envPrefix}${spec.host.env}`] as string,
       port: o[`${envPrefix}${spec.port.env}`] as number,
       allowedHostnames: o[`${envPrefix}${spec.serverAllowedHostnames.env}`] as string[],
+      allowedOrigins: o[`${envPrefix}${spec.serverAllowedOrigins.env}`] as string[],
       openaiAppsChallenge: o[`${envPrefix}${spec.serverOpenaiAppsChallenge.env}`] as string,
       cors: {
         mcp: {
@@ -452,6 +458,7 @@ export const EnvSchema = z.
           host: o.server.host,
           port: o.server.port,
           allowedHostnames: [],
+          allowedOrigins: [],
           openaiAppsChallenge: "",
           cors: {
             mcp: {
@@ -700,6 +707,43 @@ export const EnvSchema = z.
     }
 
     if (
+      (
+        o.mcp.transport === "sse" ||
+        o.mcp.transport === "streamable-http" ||
+        o.mcp.transport === "http"
+      ) &&
+      o.api.oauth.baseUrl &&
+      !o.api.oauth.clientSecret &&
+      o.oauth.authToken.algorithm &&
+      !o.oauth.authToken.secretKey
+    ) {
+      const i: z.core.$ZodSuperRefineIssue = {
+        code: "custom",
+        message: "No OAuth auth token secret key",
+      }
+      c.addIssue(i)
+    }
+
+    if (
+      (
+        o.mcp.transport === "sse" ||
+        o.mcp.transport === "streamable-http" ||
+        o.mcp.transport === "http"
+      ) &&
+      o.api.oauth.baseUrl &&
+      !o.api.oauth.clientSecret &&
+      o.oauth.stateToken.algorithm &&
+      !o.oauth.stateToken.secretKey
+    ) {
+      const i: z.core.$ZodSuperRefineIssue = {
+        code: "custom",
+        message: "No OAuth state token secret key",
+      }
+      c.addIssue(i)
+    }
+
+    if (
+      meta.distribution === "oci" &&
       o.mcp.transport === "stdio" &&
       o.local.client &&
       !path.posix.isAbsolute(o.local.client) &&

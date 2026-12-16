@@ -3,7 +3,7 @@
  */
 
 export const name = "@onlyoffice/docspace-mcp"
-export const version = "3.4.1"
+export const version = "3.5.0"
 
 // scripts/build-app.ts replaces the identifier when it bundles the server; it
 // is undeclared when the sources run directly.

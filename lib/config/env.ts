@@ -5,6 +5,7 @@
 
 import path from "node:path"
 import * as z from "zod"
+import * as meta from "../meta.ts"
 import * as zod from "../util/zod.ts"
 import * as spec from "./spec.ts"
 import type {ResolveToolsOptions} from "./tools.ts"
@@ -700,6 +701,7 @@ export const EnvSchema = z.
     }
 
     if (
+      meta.distribution === "oci" &&
       o.mcp.transport === "stdio" &&
       o.local.client &&
       !path.posix.isAbsolute(o.local.client) &&

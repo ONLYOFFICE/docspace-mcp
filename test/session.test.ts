@@ -201,7 +201,97 @@ function tokenId(h: string | undefined): unknown {
   return c.jti
 }
 
+type Stream = {
+  endpoint: string
+  next(): Promise<string>
+}
+
+async function openStream(t: test.TestContext, u: string, h: Record<string, string>): Promise<Stream> {
+  const res = await fetch(new URL("sse", u), {headers: h})
+  assert.equal(res.status, 200)
+  assert.ok(res.body)
+
+  const rd = res.body.pipeThrough(new TextDecoderStream()).getReader()
+
+  t.after(async() => {
+    await rd.cancel()
+  })
+
+  let b = ""
+
+  const next = async(): Promise<string> => {
+    while (!b.includes("\n\n")) {
+      const c = await rd.read()
+      assert.ok(!c.done)
+      b += c.value
+    }
+
+    const i = b.indexOf("\n\n")
+    const e = b.slice(0, i)
+    b = b.slice(i + 2)
+
+    const d = e.split("\n").find((l) => l.startsWith("data: "))
+    assert.ok(d)
+
+    return d.slice("data: ".length)
+  }
+
+  return {endpoint: await next(), next}
+}
+
+async function waitForResult(s: Stream): Promise<void> {
+  // Log notifications arrive in the same stream before the result.
+  while (!("id" in (JSON.parse(await s.next()) as object))) {
+    // Skip the notification.
+  }
+}
+
+async function sendMessage(u: string, h: Record<string, string>, s: Stream): Promise<number> {
+  const res = await fetch(new URL(s.endpoint, u), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      ...h,
+    },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "tools/call",
+      params: {
+        name: "get_my_folder",
+        arguments: {
+          filters: {
+            fields: ["files.title"],
+          },
+        },
+      },
+    }),
+  })
+  await res.text()
+  return res.status
+}
+
 void test.suite("session owner", () => {
+  void test("binds the sse session to its user", {timeout: 30000}, async(t) => {
+    const p = await setupPortal(t)
+    const u = await setupOauth(t, p)
+
+    const a = await login(u, {sub: "a", aud: p.url, jti: "a1"})
+    const b = await login(u, {sub: "b", aud: p.url, jti: "b1"})
+    const c = await login(u, {sub: "a", aud: p.url, jti: "a2"})
+
+    const s = await openStream(t, u, a)
+
+    assert.equal(await sendMessage(u, b, s), 404)
+    assert.deepEqual(p.authorizations, [])
+
+    assert.equal(await sendMessage(u, a, s), 202)
+    await waitForResult(s)
+    assert.equal(await sendMessage(u, c, s), 202)
+    await waitForResult(s)
+    assert.deepEqual(p.authorizations.map(tokenId), ["a1", "a2"])
+  })
+
   void test("rejects requests of another oauth user", async(t) => {
     const p = await setupPortal(t)
     const u = await setupOauth(t, p)

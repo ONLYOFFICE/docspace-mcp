@@ -426,7 +426,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
   const sp = new config.SettingsParser(spc)
 
-  const create = (req: express.Request): r.Result<utilMcp.Protocol, Error> => {
+  const create = (req: express.Request): r.Result<mcp.StreamableServerProtocol, Error> => {
     const s = sp.parse(req)
     if (s.err) {
       return r.error(new Error("Parsing settings", {cause: s.err}))
@@ -481,10 +481,12 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       cc.baseUrl = req[auth.authKey].baseUrl
     }
 
+    const owner = new auth.SessionOwner(req)
+
     let c = new apiCore.Client(cc)
 
     if (req[oauth.oauthKey]) {
-      c = c.withBearerAuth(req[oauth.oauthKey].token)
+      c = c.withBearerAuth(owner.oauthToken.bind(owner))
     }
 
     if (req[auth.authKey] && req[auth.authKey].auth) {
@@ -563,7 +565,12 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       }
     }
 
-    return r.ok(mp)
+    const p: mcp.StreamableServerProtocol = {
+      owner,
+      connect: mp.connect.bind(mp),
+    }
+
+    return r.ok(p)
   }
 
   let sseSessions: mcp.Sessions | undefined

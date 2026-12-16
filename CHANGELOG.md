@@ -119,6 +119,19 @@ Changelog] format and adhering to [Semantic Versioning].
   could pass the destination folder in it and move that folder instead
   ([ba8ed7f]).
 
+### Security
+
+- Bind HTTP sessions to the user who created them. A request with valid
+  credentials of one user and the `Mcp-Session-Id` of another user's session
+  was executed with the credentials of the session, so a user who knew the ID
+  could act as its owner, read its event stream and close it. Such requests are
+  now answered with `404 Not Found`, as for a session that does not exist. With
+  OAuth, the user is identified by the subject and the audience of the token,
+  and the session uses the token of the latest request, so tools no longer fail
+  with `401 Unauthorized` after the client refreshes the token. With other
+  credentials, a session accepts only the credentials it was created with.
+  Session IDs are written to the log as a short hash.
+
 ## [3.4.1] - 2026-11-19
 
 ### Changed

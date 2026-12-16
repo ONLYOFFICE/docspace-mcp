@@ -1,0 +1,322 @@
+/**
+ * @module test
+ */
+
+import assert from "node:assert/strict"
+import type http from "node:http"
+import type net from "node:net"
+import test from "node:test"
+import jwt from "jsonwebtoken"
+import * as context from "../lib/util/context.ts"
+import {Logger} from "../lib/util/logger.ts"
+import * as utilMcp from "../lib/util/mcp.ts"
+import type {SetupBinOptions} from "./util.ts"
+import {onRequest, randomAddress, readFetchJson, readHttpForm, sendJson, setupBin, setupHttp} from "./util.ts"
+
+type Claims = {
+  sub?: string
+  aud: string
+  jti: string
+}
+
+type Portal = {
+  url: string
+  authorizations: string[]
+}
+
+async function setupPortal(t: test.TestContext): Promise<Portal> {
+  const [s, a] = await setupHttp(t)
+
+  const p: Portal = {
+    url: `http://[${a.address}]:${a.port}/`,
+    authorizations: [],
+  }
+
+  const listener = async(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> => {
+    if (req.url === "/oauth2/introspect") {
+      const f = await readHttpForm(req)
+      assert.ok(f.err === undefined)
+      assert.ok(typeof f.v.token === "string")
+
+      const c = jwt.decode(f.v.token)
+      assert.ok(c && typeof c === "object")
+
+      await sendJson(res, 200, {...c, active: true})
+      return
+    }
+
+    if (req.url === "/oauth2/token") {
+      const f = await readHttpForm(req)
+      assert.ok(f.err === undefined)
+      assert.ok(typeof f.v.code === "string")
+
+      const o: jwt.SignOptions = {
+        algorithm: "none",
+        expiresIn: "1h",
+      }
+
+      const c = JSON.parse(f.v.code) as Claims
+
+      await sendJson(res, 200, {
+        access_token: jwt.sign(c, "", o),
+        token_type: "Bearer",
+      })
+      return
+    }
+
+    p.authorizations.push(req.headers.authorization ?? "")
+    await sendJson(res, 200, {response: {}})
+  }
+
+  void onRequest(t, s, listener)
+
+  return p
+}
+
+async function setup(t: test.TestContext, e: Record<string, string>): Promise<string> {
+  const a = await randomAddress()
+  assert.ok(a.err === undefined)
+
+  const u = url(a.v)
+
+  const o: SetupBinOptions = {
+    host: a.v.address,
+    port: a.v.port,
+    env: {
+      DOCSPACE_TRANSPORT: "http",
+      DOCSPACE_HOST: a.v.address,
+      DOCSPACE_PORT: `${a.v.port}`,
+      DOCSPACE_SERVER_ALLOWED_HOSTNAMES: `[${a.v.address}]`,
+      DOCSPACE_SERVER_BASE_URL: u,
+      ...e,
+    },
+  }
+
+  await setupBin(t, o)
+
+  return u
+}
+
+async function setupOauth(t: test.TestContext, p: Portal): Promise<string> {
+  return await setup(t, {
+    DOCSPACE_OAUTH_BASE_URL: p.url,
+    DOCSPACE_OAUTH_CLIENT_ID: "xxx",
+    DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
+  })
+}
+
+function url(a: net.AddressInfo): string {
+  return `http://[${a.address}]:${a.port}/`
+}
+
+async function login(u: string, c: Claims): Promise<Record<string, string>> {
+  const res = await fetch(new URL("oauth/token", u), {
+    method: "POST",
+    headers: {
+      Authorization: `Basic ${Buffer.from("xxx:yyy").toString("base64")}`,
+    },
+    body: new URLSearchParams({
+      grant_type: "authorization_code",
+      code: JSON.stringify(c),
+    }),
+  })
+  assert.equal(res.status, 200)
+
+  const b = await readFetchJson(res)
+  assert.ok(b.err === undefined)
+  assert.ok(b.v && typeof b.v === "object")
+  assert.ok("access_token" in b.v && typeof b.v.access_token === "string")
+
+  return {
+    Authorization: `Bearer ${b.v.access_token}`,
+  }
+}
+
+async function post(u: string, h: Record<string, string>, b: object): Promise<Response> {
+  return await fetch(new URL("mcp", u), {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "Accept": "application/json, text/event-stream",
+      ...h,
+    },
+    body: JSON.stringify({jsonrpc: "2.0", id: 1, ...b}),
+  })
+}
+
+async function initialize(u: string, h: Record<string, string>): Promise<string> {
+  const res = await post(u, h, {
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-06-18",
+      capabilities: {},
+      clientInfo: {
+        name: "test",
+        version: "0.0.0",
+      },
+    },
+  })
+  await res.text()
+  assert.equal(res.status, 200)
+
+  const id = res.headers.get("Mcp-Session-Id")
+  assert.ok(id)
+
+  return id
+}
+
+async function callTool(u: string, h: Record<string, string>, id: string): Promise<number> {
+  const res = await post(u, {...h, "Mcp-Session-Id": id}, {
+    method: "tools/call",
+    params: {
+      name: "get_my_folder",
+      arguments: {
+        filters: {
+          fields: ["files.title"],
+        },
+      },
+    },
+  })
+  await res.text()
+  return res.status
+}
+
+async function send(u: string, method: string, h: Record<string, string>, id: string): Promise<number> {
+  const res = await fetch(new URL("mcp", u), {
+    method,
+    headers: {
+      "Accept": "text/event-stream",
+      ...h,
+      "Mcp-Session-Id": id,
+    },
+  })
+  await res.body?.cancel()
+  return res.status
+}
+
+function tokenId(h: string | undefined): unknown {
+  assert.ok(h)
+  const c = jwt.decode(h.replace("Bearer ", ""))
+  assert.ok(c && typeof c === "object")
+  return c.jti
+}
+
+void test.suite("session owner", () => {
+  void test("rejects requests of another oauth user", async(t) => {
+    const p = await setupPortal(t)
+    const u = await setupOauth(t, p)
+
+    const a = await login(u, {sub: "a", aud: p.url, jti: "a1"})
+    const b = await login(u, {sub: "b", aud: p.url, jti: "b1"})
+
+    const id = await initialize(u, a)
+
+    assert.equal(await callTool(u, b, id), 404)
+    assert.equal(await send(u, "GET", b, id), 404)
+    assert.equal(await send(u, "DELETE", b, id), 404)
+    assert.deepEqual(p.authorizations, [])
+
+    assert.equal(await callTool(u, a, id), 200)
+    assert.deepEqual(p.authorizations.map(tokenId), ["a1"])
+
+    assert.equal(await send(u, "DELETE", a, id), 200)
+    assert.equal(await callTool(u, a, id), 404)
+  })
+
+  void test("rejects the same oauth subject of another portal", async(t) => {
+    const p = await setupPortal(t)
+    const u = await setupOauth(t, p)
+
+    const a = await login(u, {sub: "a", aud: p.url, jti: "a1"})
+    const b = await login(u, {sub: "a", aud: "http://other.example/", jti: "b1"})
+
+    const id = await initialize(u, a)
+
+    assert.equal(await callTool(u, b, id), 404)
+    assert.deepEqual(p.authorizations, [])
+  })
+
+  void test("uses the refreshed oauth token", async(t) => {
+    const p = await setupPortal(t)
+    const u = await setupOauth(t, p)
+
+    const a = await login(u, {sub: "a", aud: p.url, jti: "a1"})
+    const b = await login(u, {sub: "a", aud: p.url, jti: "a2"})
+
+    const id = await initialize(u, a)
+
+    assert.equal(await callTool(u, a, id), 200)
+    assert.equal(await callTool(u, b, id), 200)
+    assert.deepEqual(p.authorizations.map(tokenId), ["a1", "a2"])
+  })
+
+  void test("accepts only the same oauth token without a subject", async(t) => {
+    const p = await setupPortal(t)
+    const u = await setupOauth(t, p)
+
+    const a = await login(u, {aud: p.url, jti: "a1"})
+    const b = await login(u, {aud: p.url, jti: "b1"})
+
+    const id = await initialize(u, a)
+
+    assert.equal(await callTool(u, b, id), 404)
+    assert.equal(await callTool(u, a, id), 200)
+    assert.deepEqual(p.authorizations.map(tokenId), ["a1"])
+  })
+
+  for (const [n, a, b] of [
+    ["api key", {"X-Mcp-Api-Key": "a"}, {"X-Mcp-Api-Key": "b"}],
+    ["pat", {"X-Mcp-Auth-Token": "a"}, {"X-Mcp-Auth-Token": "b"}],
+    [
+      "username and password",
+      {"X-Mcp-Username": "a", "X-Mcp-Password": "x"},
+      {"X-Mcp-Username": "b", "X-Mcp-Password": "x"},
+    ],
+  ] as [string, Record<string, string>, Record<string, string>][]) {
+    void test(`rejects another ${n}`, async(t) => {
+      const p = await setupPortal(t)
+      const u = await setup(t, {})
+
+      const h = {"X-Mcp-Base-Url": p.url}
+
+      const id = await initialize(u, {...h, ...a})
+
+      assert.equal(await callTool(u, {...h, ...b}, id), 404)
+      assert.deepEqual(p.authorizations, [])
+
+      assert.equal(await callTool(u, {...h, ...a}, id), 200)
+      assert.equal(p.authorizations.length, 1)
+    })
+  }
+
+  void test("accepts another referer path on the internal transport", async(t) => {
+    const p = await setupPortal(t)
+    const u = await setup(t, {DOCSPACE_INTERNAL: "1"})
+
+    const id = await initialize(u, {Authorization: "a", Referer: p.url})
+
+    assert.equal(await callTool(u, {Authorization: "b", Referer: p.url}, id), 404)
+    assert.equal(await callTool(u, {Authorization: "a", Referer: `${p.url}rooms`}, id), 200)
+    assert.deepEqual(p.authorizations.length, 1)
+  })
+})
+
+void test("logger masks the session id", () => {
+  let s = ""
+
+  const w = {
+    write(d: string): void {
+      s += d
+    },
+  }
+
+  const l = new Logger(w, w)
+  const id = crypto.randomUUID()
+
+  context.run({[utilMcp.sessionIdKey]: id}, () => {
+    l.info("test")
+  })
+
+  assert.ok(!s.includes(id))
+  assert.ok(s.includes(`mcp_session_id=${utilMcp.maskSessionId(id)}`))
+})

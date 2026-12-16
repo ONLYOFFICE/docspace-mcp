@@ -28,6 +28,11 @@ type Start = {
   cleanup(): Promise<r.Result<void, Error>>
 }
 
+type SessionProtocol = {
+  owner: auth.SessionOwner
+  connect: utilMcp.Protocol["connect"]
+}
+
 async function main(): Promise<void> {
   const l = new utilLogger.Logger(process.stdout, process.stderr)
 
@@ -426,7 +431,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
   const sp = new config.SettingsParser(spc)
 
-  const create = (req: express.Request): r.Result<mcp.StreamableServerProtocol, Error> => {
+  const create = (req: express.Request): r.Result<SessionProtocol, Error> => {
     const s = sp.parse(req)
     if (s.err) {
       return r.error(new Error("Parsing settings", {cause: s.err}))
@@ -565,7 +570,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       }
     }
 
-    const p: mcp.StreamableServerProtocol = {
+    const p: SessionProtocol = {
       owner,
       connect: mp.connect.bind(mp),
     }

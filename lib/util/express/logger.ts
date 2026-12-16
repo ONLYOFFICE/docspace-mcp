@@ -25,7 +25,7 @@ export function logger(l: Logger): express.Handler {
   return (req, res, next) => {
     const o: Payload = {
       method: req.method,
-      url: req.url,
+      url: maskSessionId(req.url),
     }
 
     l.info(incoming, o)
@@ -51,4 +51,9 @@ export function logger(l: Logger): express.Handler {
 
     next()
   }
+}
+
+// The SSE transport passes the session ID in the URL of the messages endpoint.
+function maskSessionId(u: string): string {
+  return u.replaceAll(/([?&]sessionId=)[^&]*/g, "$1***")
 }

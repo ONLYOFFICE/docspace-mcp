@@ -118,6 +118,12 @@ Changelog] format and adhering to [Semantic Versioning].
   to move. It was described as the folders to move the items to, so a model
   could pass the destination folder in it and move that folder instead
   ([ba8ed7f]).
+- Make the SSE transport work. Since it was added in version 3.0.0, the server
+  had answered every message with `400 Bad Request`, because it expected the
+  session ID in the `Mcp-Session-Id` header rather than in the `sessionId`
+  parameter of the URL it gives to the client, and read the request body twice.
+  Tool calls are also no longer aborted once their message is accepted. The
+  session ID in the URL is not written to the log ([352a778]).
 
 ### Security
 
@@ -527,6 +533,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
 [a38556f]: https://github.com/onlyoffice/docspace-mcp/commit/a38556fef098f03b9edc512fc36f55b7f5576d38/
+[352a778]: https://github.com/onlyoffice/docspace-mcp/commit/352a7783b233f0641c37bac59b720aaffa03829b/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/

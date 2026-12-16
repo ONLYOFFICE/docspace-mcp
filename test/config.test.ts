@@ -121,6 +121,16 @@ void test.suite("global config", () => {
         tests: [],
         text: "No server host",
       },
+      {
+        name: "no oauth auth token secret key",
+        tests: [],
+        text: "No OAuth auth token secret key",
+      },
+      {
+        name: "no oauth state token secret key",
+        tests: [],
+        text: "No OAuth state token secret key",
+      },
     ]
 
     for (let i = 0; i < 4; i += 1) {
@@ -152,6 +162,8 @@ void test.suite("global config", () => {
             DOCSPACE_TRANSPORT: tr,
             DOCSPACE_OAUTH_BASE_URL: "http://localhost/",
             DOCSPACE_OAUTH_CLIENT_ID: "xxx",
+            DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "xxx",
+            DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY: "xxx",
             DOCSPACE_SERVER_BASE_URL: "http://localhost/",
           },
         )
@@ -276,6 +288,8 @@ void test.suite("global config", () => {
               break
             case 5:
               t.DOCSPACE_OAUTH_BASE_URL = "http://localhost/"
+              t.DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY = "xxx"
+              t.DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY = "xxx"
               t.DOCSPACE_SERVER_BASE_URL = "http://localhost/"
               break
             }
@@ -290,6 +304,8 @@ void test.suite("global config", () => {
           {
             DOCSPACE_TRANSPORT: tr,
             DOCSPACE_OAUTH_BASE_URL: "http://localhost/",
+            DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "xxx",
+            DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY: "xxx",
           },
         )
 
@@ -297,6 +313,24 @@ void test.suite("global config", () => {
           {
             DOCSPACE_TRANSPORT: tr,
             DOCSPACE_HOST: "",
+          },
+        )
+
+        suits[10].tests.push(
+          {
+            DOCSPACE_TRANSPORT: tr,
+            DOCSPACE_OAUTH_BASE_URL: "http://localhost/",
+            DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY: "xxx",
+            DOCSPACE_SERVER_BASE_URL: "http://localhost/",
+          },
+        )
+
+        suits[11].tests.push(
+          {
+            DOCSPACE_TRANSPORT: tr,
+            DOCSPACE_OAUTH_BASE_URL: "http://localhost/",
+            DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "xxx",
+            DOCSPACE_SERVER_BASE_URL: "http://localhost/",
           },
         )
       }

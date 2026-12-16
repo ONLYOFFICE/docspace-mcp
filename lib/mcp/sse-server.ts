@@ -11,6 +11,7 @@ import * as context from "../util/context.ts"
 import * as errors from "../util/errors.ts"
 import * as utilExpress from "../util/express.ts"
 import * as result from "../util/result.ts"
+import type {SessionOwner} from "./sessions.ts"
 
 export type SseServerConfig = {
   allowedHostnames: string[]
@@ -27,6 +28,7 @@ export type SseServerConfig = {
 }
 
 export type SseServerProtocol = {
+  owner: SessionOwner
   connect(transport: transport.Transport): Promise<void>
 }
 
@@ -35,8 +37,8 @@ export type SseServerProtocols = {
 }
 
 export type SseServerTransports = {
-  create(endpoint: string, res: express.Response): sse.SSEServerTransport
-  retrieve(id: string): result.Result<sse.SSEServerTransport, Error>
+  create(endpoint: string, res: express.Response, owner: SessionOwner): sse.SSEServerTransport
+  retrieve(id: string, req: express.Request): result.Result<sse.SSEServerTransport, Error>
 }
 
 export class SseServer {
@@ -186,7 +188,7 @@ export class SseServer {
         return
       }
 
-      const t = this.transports.create("/messages", res)
+      const t = this.transports.create("/messages", res, s.v.owner)
 
       const c = await result.safeAsync(s.v.connect.bind(s.v), t)
       if (c.err) {
@@ -226,7 +228,7 @@ export class SseServer {
         return
       }
 
-      const r = this.transports.retrieve(id)
+      const r = this.transports.retrieve(id, req)
       if (r.err) {
         const err = new errors.MessageError("Retrieving transport", {cause: r.err})
         res.writeHead(404)

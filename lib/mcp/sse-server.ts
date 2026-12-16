@@ -6,6 +6,8 @@
 import type * as sse from "@modelcontextprotocol/sdk/server/sse.js"
 import type * as transport from "@modelcontextprotocol/sdk/shared/transport.js"
 import express from "express"
+import * as utilAbort from "../util/abort.ts"
+import * as context from "../util/context.ts"
 import * as errors from "../util/errors.ts"
 import * as utilExpress from "../util/express.ts"
 import * as result from "../util/result.ts"
@@ -208,19 +210,17 @@ export class SseServer {
 
   private async handleMessages(req: express.Request, res: express.Response): Promise<void> {
     try {
-      const id = req.headers["mcp-session-id"]
+      const id = req.query.sessionId
 
       if (id === undefined || id === "") {
-        // https://github.com/modelcontextprotocol/typescript-sdk/blob/1.15.1/src/server/streamableHttp.ts#L587
-        const err = new errors.MessageError("Bad Request: Mcp-Session-Id header is required")
+        const err = new errors.MessageError("Bad Request: sessionId query parameter is required")
         res.writeHead(400)
         res.end(err.toString())
         return
       }
 
-      if (Array.isArray(id)) {
-        // https://github.com/modelcontextprotocol/typescript-sdk/blob/1.15.1/src/server/streamableHttp.ts#L597
-        const err = new errors.MessageError("Bad Request: Mcp-Session-Id header must be a single value")
+      if (typeof id !== "string") {
+        const err = new errors.MessageError("Bad Request: sessionId query parameter must be a single value")
         res.writeHead(400)
         res.end(err.toString())
         return
@@ -234,7 +234,17 @@ export class SseServer {
         return
       }
 
-      const h = await result.safeAsync(r.v.handlePostMessage.bind(r.v), req, res)
+      const h = await new Promise<result.Result<void, Error>>((resolve) => {
+        // This request is answered before the message is handled, so its signal
+        // would abort the handler. The protocol aborts it when the stream closes.
+        const ctx: context.Context = {
+          [utilAbort.signalKey]: undefined,
+        }
+
+        context.run(ctx, () => {
+          void result.safeAsync(r.v.handlePostMessage.bind(r.v), req, res, req.body).then(resolve)
+        })
+      })
       if (h.err) {
         // The handlePostMessage will most likely populate the response itself;
         // however, if it does not, we will do it ourselves.

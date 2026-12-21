@@ -9,7 +9,8 @@ Changelog] format and adhering to [Semantic Versioning].
 
 - Describe in `get_rooms_folder` that it lists the rooms of the Rooms section
   and which sections `searchArea` switches to. The OpenAI plugin directory
-  flagged the former description, "Get the 'Rooms' folder", as unclear.
+  flagged the former description, "Get the 'Rooms' folder", as unclear
+  ([2ec43f6]).
 
 ## [3.5.0] - 2026-12-07
 
@@ -571,6 +572,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[2ec43f6]: https://github.com/onlyoffice/docspace-mcp/commit/2ec43f6e2e254b711a12e06c5cda31860e9d0472/
 [a38556f]: https://github.com/onlyoffice/docspace-mcp/commit/a38556fef098f03b9edc512fc36f55b7f5576d38/
 [352a778]: https://github.com/onlyoffice/docspace-mcp/commit/352a7783b233f0641c37bac59b720aaffa03829b/
 [4f7a171]: https://github.com/onlyoffice/docspace-mcp/commit/4f7a1711675bf8f4f4a5f3beaaf2ed428bdf8bfc/

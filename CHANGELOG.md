@@ -3,7 +3,7 @@
 This document records all notable changes to the project, following the [Keep a
 Changelog] format and adhering to [Semantic Versioning].
 
-## [3.5.0] - 2026-12-07
+## [Unreleased]
 
 ### Added
 
@@ -24,6 +24,11 @@ Changelog] format and adhering to [Semantic Versioning].
   classes, methods and enumerations of the Office JavaScript API that
   `run_builder_script` scripts are written against, reading the reference from
   api.onlyoffice.com and caching it in memory ([8f42745]).
+
+## [3.5.0] - 2026-12-07
+
+### Added
+
 - Add the `prepare_local_upload` and `upload_local_file` tools to the `files`
   toolset. They upload a file of any format, including binary, from the
   computer the server runs on through a chunked upload session, so files no
@@ -97,8 +102,7 @@ Changelog] format and adhering to [Semantic Versioning].
   to the API later ([41ea974]).
 - Do not run a tool call that the client cancels before its handler starts.
   A request signal that had already aborted was not passed on, so the call
-  still reached the portal, and `run_builder_script` could start a script that
-  nobody waited for ([5daa233]).
+  still reached the portal ([5daa233]).
 - Accept the `toolsets`, `enabled_tools` and `disabled_tools` query parameters.
   They were checked against an empty list of allowed values, so any value was
   rejected and the session was not created. They now accept the same values as

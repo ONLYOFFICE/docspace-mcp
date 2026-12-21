@@ -3,6 +3,7 @@
  */
 
 import assert from "node:assert/strict"
+import crypto from "node:crypto"
 import http from "node:http"
 import type net from "node:net"
 import test from "node:test"
@@ -52,6 +53,8 @@ async function setup(t: test.TestContext, e: object): Promise<net.AddressInfo> {
       DOCSPACE_REQUEST_QUERY: "0", // todo: questionable
       DOCSPACE_REQUEST_AUTHORIZATION_HEADER: "",
       DOCSPACE_REQUEST_HEADER_PREFIX: "",
+      DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "zzz",
+      DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY: "yyy",
       ...e,
     },
   }
@@ -226,6 +229,10 @@ function checkJwtAlg(t: string, alg: jwt.Algorithm, k: string): void {
 
     assert.ok(j.v.signature.length !== 0)
   }
+}
+
+function deriveKey(s: string, i: string): string {
+  return Buffer.from(crypto.hkdfSync("sha256", s, "", i, 32)).toString("base64url")
 }
 
 function checkJwtTtl(t: string, ttl: number): void {
@@ -2760,6 +2767,22 @@ void test.suite("oauth server", async() => {
         })
       }
 
+      void test("signs state token with key derived from client secret", async(t) => {
+        const e: object = {
+          DOCSPACE_OAUTH_CLIENT_ID: "xxx",
+          DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
+          DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY: "",
+        }
+
+        const a = await setup(t, e)
+
+        const q = new URLSearchParams()
+
+        const s = await requestState(a, q)
+
+        checkJwtAlg(s, "HS256", deriveKey("yyy", "docspace-mcp oauth state token"))
+      })
+
       void test("signs state token without signature when algorithm is disabled", async(t) => {
         const e: object = {
           DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM: "",
@@ -4533,6 +4556,31 @@ void test.suite("oauth server", async() => {
           await Promise.race([hp, tf()])
         })
       }
+
+      void test("signs auth token with key derived from client secret", async(t) => {
+        const [hs, ha] = await setupHttp(t)
+
+        const hp = onRequest(t, hs, async(_, res) => {
+          await sendAccessToken(_, res)
+        })
+
+        const tf = async(): Promise<void> => {
+          const e: object = {
+            DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
+            DOCSPACE_OAUTH_CLIENT_ID: "xxx",
+            DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
+            DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "",
+          }
+
+          const a = await setup(t, e)
+
+          const s = await requestAccessToken(a)
+
+          checkJwtAlg(s, "HS256", deriveKey("yyy", "docspace-mcp oauth auth token"))
+        }
+
+        await Promise.race([hp, tf()])
+      })
 
       void test("signs auth token without signature when algorithm is disabled", async(t) => {
         const [hs, ha] = await setupHttp(t)

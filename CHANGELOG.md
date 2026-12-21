@@ -3,7 +3,7 @@
 This document records all notable changes to the project, following the [Keep a
 Changelog] format and adhering to [Semantic Versioning].
 
-## [Unreleased]
+## [3.5.1] - 2026-12-21
 
 ### Changed
 
@@ -550,7 +550,8 @@ There are no noticeable changes in version [3.0.1].
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
-[Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.0...HEAD/
+[Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.1...HEAD/
+[3.5.1]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.0...v3.5.1/
 [3.5.0]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.1...v3.5.0/
 [3.4.1]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.0...v3.4.1/
 [3.4.0]: https://github.com/onlyoffice/docspace-mcp/compare/v3.3.1...v3.4.0/

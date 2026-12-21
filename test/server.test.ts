@@ -9,7 +9,7 @@ import * as r from "../lib/util/result.ts"
 import type {AsyncRequestListener, SetupMcpOptions} from "./util.ts"
 import {onRequest, sendJson, setupHttp, setupMcp} from "./util.ts"
 
-let body = {
+const body = {
   response: {
     files: [],
     folders: [],
@@ -35,21 +35,21 @@ function listener(): AsyncRequestListener {
     assert.ok(req.method === "GET")
     assert.ok(req.url && req.url.startsWith("/api/2.0/files/@my"))
 
-    let s = await sendJson(res, 200, body)
+    const s = await sendJson(res, 200, body)
     assert.ok(s.err === undefined)
   }
 }
 
 void test.suite("structured content", () => {
   void test("returns response data that conforms to output schema", async(t) => {
-    let [hs, ha] = await setupHttp(t)
+    const [hs, ha] = await setupHttp(t)
 
-    let hl = test.mock.fn(listener())
+    const hl = test.mock.fn(listener())
 
-    let hp = onRequest(t, hs, hl)
+    const hp = onRequest(t, hs, hl)
 
-    let tf = async(): Promise<void> => {
-      let so: SetupMcpOptions = {
+    const tf = async(): Promise<void> => {
+      const so: SetupMcpOptions = {
         transport: "stdio",
         host: "",
         port: 0,
@@ -59,14 +59,14 @@ void test.suite("structured content", () => {
         },
       }
 
-      let cl = await setupMcp(t, so)
+      const cl = await setupMcp(t, so)
 
       // The client caches output schemas on listing tools and then validates
       // structured content against them on calling tools.
-      let lr = await r.safeAsync(cl.listTools.bind(cl))
+      const lr = await r.safeAsync(cl.listTools.bind(cl))
       assert.ok(lr.err === undefined)
 
-      let cp: types.CallToolRequest["params"] = {
+      const cp: types.CallToolRequest["params"] = {
         name: "get_my_folder",
         arguments: {
           filters: {
@@ -75,7 +75,7 @@ void test.suite("structured content", () => {
         },
       }
 
-      let cr = await r.safeAsync(cl.callTool.bind(cl), cp)
+      const cr = await r.safeAsync(cl.callTool.bind(cl), cp)
       assert.ok(cr.err === undefined)
 
       assert.ok(!cr.v.isError)
@@ -88,14 +88,14 @@ void test.suite("structured content", () => {
   })
 
   void test("returns response data through call_tool meta tool", async(t) => {
-    let [hs, ha] = await setupHttp(t)
+    const [hs, ha] = await setupHttp(t)
 
-    let hl = test.mock.fn(listener())
+    const hl = test.mock.fn(listener())
 
-    let hp = onRequest(t, hs, hl)
+    const hp = onRequest(t, hs, hl)
 
-    let tf = async(): Promise<void> => {
-      let so: SetupMcpOptions = {
+    const tf = async(): Promise<void> => {
+      const so: SetupMcpOptions = {
         transport: "stdio",
         host: "",
         port: 0,
@@ -106,9 +106,9 @@ void test.suite("structured content", () => {
         },
       }
 
-      let cl = await setupMcp(t, so)
+      const cl = await setupMcp(t, so)
 
-      let req: types.CallToolRequest = {
+      const req: types.CallToolRequest = {
         method: "tools/call",
         params: {
           name: "call_tool",
@@ -123,7 +123,7 @@ void test.suite("structured content", () => {
         },
       }
 
-      let cr = await r.safeAsync(cl.request.bind(cl), req, types.CallToolResultSchema)
+      const cr = await r.safeAsync(cl.request.bind(cl), req, types.CallToolResultSchema)
       assert.ok(cr.err === undefined)
 
       assert.ok(!cr.v.isError)
@@ -136,7 +136,7 @@ void test.suite("structured content", () => {
   })
 
   void test("omits structured content for tool without output schema", async(t) => {
-    let so: SetupMcpOptions = {
+    const so: SetupMcpOptions = {
       transport: "stdio",
       host: "",
       port: 0,
@@ -146,19 +146,235 @@ void test.suite("structured content", () => {
       },
     }
 
-    let cl = await setupMcp(t, so)
+    const cl = await setupMcp(t, so)
 
-    let req: types.CallToolRequest = {
+    const req: types.CallToolRequest = {
       method: "tools/call",
       params: {
         name: "get_room_types",
       },
     }
 
-    let cr = await r.safeAsync(cl.request.bind(cl), req, types.CallToolResultSchema)
+    const cr = await r.safeAsync(cl.request.bind(cl), req, types.CallToolResultSchema)
     assert.ok(cr.err === undefined)
 
     assert.ok(!cr.v.isError)
     assert.ok(cr.v.structuredContent === undefined)
   })
 })
+
+void test.suite("input schema", () => {
+  for (const dynamic of ["false", "true"]) {
+    void test(`does not require properties with defaults when dynamic is ${dynamic}`, async(t) => {
+      const so: SetupMcpOptions = {
+        transport: "stdio",
+        host: "",
+        port: 0,
+        env: {
+          DOCSPACE_BASE_URL: "http://localhost/",
+          DOCSPACE_API_KEY: "xxx",
+          DOCSPACE_DYNAMIC: dynamic,
+        },
+      }
+
+      const cl = await setupMcp(t, so)
+
+      const lr = await r.safeAsync(cl.listTools.bind(cl))
+      assert.ok(lr.err === undefined)
+      assert.ok(lr.v.tools.length !== 0)
+
+      const a: string[] = []
+
+      for (const t of lr.v.tools) {
+        collectRequiredDefaults(a, t.name, t.inputSchema)
+      }
+
+      assert.deepEqual(a, [])
+    })
+
+    void test(`does not forbid additional properties when dynamic is ${dynamic}`, async(t) => {
+      const so: SetupMcpOptions = {
+        transport: "stdio",
+        host: "",
+        port: 0,
+        env: {
+          DOCSPACE_BASE_URL: "http://localhost/",
+          DOCSPACE_API_KEY: "xxx",
+          DOCSPACE_DYNAMIC: dynamic,
+        },
+      }
+
+      const cl = await setupMcp(t, so)
+
+      const lr = await r.safeAsync(cl.listTools.bind(cl))
+      assert.ok(lr.err === undefined)
+      assert.ok(lr.v.tools.length !== 0)
+
+      const a: string[] = []
+
+      for (const t of lr.v.tools) {
+        collectClosedObjects(a, t.name, t.inputSchema)
+      }
+
+      assert.deepEqual(a, [])
+    })
+  }
+
+  void test("lists allowed values of enumerated properties", async(t) => {
+    const so: SetupMcpOptions = {
+      transport: "stdio",
+      host: "",
+      port: 0,
+      env: {
+        DOCSPACE_BASE_URL: "http://localhost/",
+        DOCSPACE_API_KEY: "xxx",
+      },
+    }
+
+    const cl = await setupMcp(t, so)
+
+    const lr = await r.safeAsync(cl.listTools.bind(cl))
+    assert.ok(lr.err === undefined)
+
+    const ft = lr.v.tools.find((t) => t.name === "get_file_info")
+    assert.ok(ft)
+
+    const a: string[] = []
+
+    collectEnums(a, ft.name, ft.inputSchema)
+
+    assert.ok(a.includes("get_file_info.filters.fields[]"))
+  })
+})
+
+void test.suite("output schema", () => {
+  void test("does not list allowed values of enumerated properties", async(t) => {
+    const so: SetupMcpOptions = {
+      transport: "stdio",
+      host: "",
+      port: 0,
+      env: {
+        DOCSPACE_BASE_URL: "http://localhost/",
+        DOCSPACE_API_KEY: "xxx",
+      },
+    }
+
+    const cl = await setupMcp(t, so)
+
+    const lr = await r.safeAsync(cl.listTools.bind(cl))
+    assert.ok(lr.err === undefined)
+    assert.ok(lr.v.tools.some((t) => t.outputSchema))
+
+    const a: string[] = []
+
+    for (const t of lr.v.tools) {
+      collectEnums(a, t.name, t.outputSchema)
+    }
+
+    assert.deepEqual(a, [])
+  })
+})
+
+function collectEnums(a: string[], p: string, s: unknown): void {
+  if (typeof s !== "object" || s === null) {
+    return
+  }
+
+  const o = s as {
+    enum?: unknown[]
+    properties?: Record<string, unknown>
+    items?: unknown
+    anyOf?: unknown[]
+    oneOf?: unknown[]
+    allOf?: unknown[]
+  }
+
+  if (o.enum) {
+    a.push(p)
+  }
+
+  for (const [k, v] of Object.entries(o.properties ?? {})) {
+    collectEnums(a, `${p}.${k}`, v)
+  }
+
+  if (o.items) {
+    collectEnums(a, `${p}[]`, o.items)
+  }
+
+  for (const [k, l] of [["anyOf", o.anyOf], ["oneOf", o.oneOf], ["allOf", o.allOf]] as const) {
+    for (const [i, v] of (l ?? []).entries()) {
+      collectEnums(a, `${p}|${k}[${i}]`, v)
+    }
+  }
+}
+
+function collectClosedObjects(a: string[], p: string, s: unknown): void {
+  if (typeof s !== "object" || s === null) {
+    return
+  }
+
+  const o = s as {
+    properties?: Record<string, unknown>
+    additionalProperties?: unknown
+    items?: unknown
+    anyOf?: unknown[]
+    oneOf?: unknown[]
+    allOf?: unknown[]
+  }
+
+  if (o.additionalProperties === false) {
+    a.push(p)
+  }
+
+  for (const [k, v] of Object.entries(o.properties ?? {})) {
+    collectClosedObjects(a, `${p}.${k}`, v)
+  }
+
+  if (o.items) {
+    collectClosedObjects(a, `${p}[]`, o.items)
+  }
+
+  for (const [k, l] of [["anyOf", o.anyOf], ["oneOf", o.oneOf], ["allOf", o.allOf]] as const) {
+    for (const [i, v] of (l ?? []).entries()) {
+      collectClosedObjects(a, `${p}|${k}[${i}]`, v)
+    }
+  }
+}
+
+function collectRequiredDefaults(a: string[], p: string, s: unknown): void {
+  if (typeof s !== "object" || s === null) {
+    return
+  }
+
+  const o = s as {
+    properties?: Record<string, unknown>
+    required?: string[]
+    items?: unknown
+    anyOf?: unknown[]
+    oneOf?: unknown[]
+    allOf?: unknown[]
+  }
+
+  if (o.properties) {
+    for (const k of o.required ?? []) {
+      const v = o.properties[k]
+      if (typeof v === "object" && v !== null && "default" in v) {
+        a.push(`${p}.${k}`)
+      }
+    }
+
+    for (const [k, v] of Object.entries(o.properties)) {
+      collectRequiredDefaults(a, `${p}.${k}`, v)
+    }
+  }
+
+  if (o.items) {
+    collectRequiredDefaults(a, `${p}[]`, o.items)
+  }
+
+  for (const [k, l] of [["anyOf", o.anyOf], ["oneOf", o.oneOf], ["allOf", o.allOf]] as const) {
+    for (const [i, v] of (l ?? []).entries()) {
+      collectRequiredDefaults(a, `${p}|${k}[${i}]`, v)
+    }
+  }
+}

@@ -9,7 +9,7 @@ import * as r from "../util/result.ts"
 import * as zod from "../util/zod.ts"
 import * as spec from "./spec.ts"
 import type {ResolveToolsOptions} from "./tools.ts"
-import {resolveTools} from "./tools.ts"
+import {availableTools, resolveTools} from "./tools.ts"
 
 export type Settings = {
   dynamic: boolean
@@ -46,13 +46,15 @@ export class SettingsParser {
 
     this.requestHeaders = []
 
+    const toolsetChoices = ["all", ...config.defaultToolsets]
+
     if (config.queryEnabled) {
       this.querySchema = z.
         object({
           [spec.dynamic.query]: z.string().optional().transform(zod.envOptionalBoolean()),
-          [spec.toolsets.query]: z.string().optional().transform(zod.envOptionalOptions([])),
-          [spec.enabledTools.query]: z.string().optional().transform(zod.envOptionalOptions([])),
-          [spec.disabledTools.query]: z.string().optional().transform(zod.envOptionalOptions([])),
+          [spec.toolsets.query]: z.string().optional().transform(zod.envOptionalOptions(toolsetChoices)),
+          [spec.enabledTools.query]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
+          [spec.disabledTools.query]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
         }).
         transform((o) => ({
           dynamic: o[spec.dynamic.query] as boolean | undefined,
@@ -63,10 +65,10 @@ export class SettingsParser {
     }
 
     if (config.headerPrefix) {
-      let dynamic = `${config.headerPrefix}${spec.dynamic.header}`.toLowerCase()
-      let toolsets = `${config.headerPrefix}${spec.toolsets.header}`.toLowerCase()
-      let enabledTools = `${config.headerPrefix}${spec.enabledTools.header}`.toLowerCase()
-      let disabledTools = `${config.headerPrefix}${spec.disabledTools.header}`.toLowerCase()
+      const dynamic = `${config.headerPrefix}${spec.dynamic.header}`.toLowerCase()
+      const toolsets = `${config.headerPrefix}${spec.toolsets.header}`.toLowerCase()
+      const enabledTools = `${config.headerPrefix}${spec.enabledTools.header}`.toLowerCase()
+      const disabledTools = `${config.headerPrefix}${spec.disabledTools.header}`.toLowerCase()
 
       this.requestHeaders.push(
         dynamic,
@@ -78,7 +80,7 @@ export class SettingsParser {
       this.headerSchema = z.
         object({
           [dynamic]: z.string().optional().transform(zod.envOptionalBoolean()),
-          [toolsets]: z.string().optional().transform(zod.envOptionalOptions(config.defaultToolsets)),
+          [toolsets]: z.string().optional().transform(zod.envOptionalOptions(toolsetChoices)),
           [enabledTools]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
           [disabledTools]: z.string().optional().transform(zod.envOptionalOptions(config.defaultTools)),
         }).
@@ -95,7 +97,7 @@ export class SettingsParser {
     let q: SettingsQuery | undefined
 
     if (this.querySchema) {
-      let p = this.querySchema.safeParse(req.query)
+      const p = this.querySchema.safeParse(req.query)
       if (!p.success) {
         return r.error(new Error("Parsing query", {cause: p.error}))
       }
@@ -105,14 +107,14 @@ export class SettingsParser {
     let h: SettingsHeader | undefined
 
     if (this.headerSchema) {
-      let p = this.headerSchema.safeParse(req.headers)
+      const p = this.headerSchema.safeParse(req.headers)
       if (!p.success) {
         return r.error(new Error("Parsing header", {cause: p.error}))
       }
       h = p.data
     }
 
-    let errs: Error[] = []
+    const errs: Error[] = []
 
     // todo: do not register errors if value in query and in header are equal
 
@@ -146,7 +148,7 @@ export class SettingsParser {
       dynamic = this.defaultDynamic
     }
 
-    let o: ResolveToolsOptions = {
+    const o: ResolveToolsOptions = {
       toolsets: [],
       enabledTools: [],
       disabledTools: [],
@@ -165,7 +167,7 @@ export class SettingsParser {
     } else if (h && h.enabledTools !== undefined) {
       o.enabledTools = h.enabledTools
     } else {
-      o.enabledTools = this.defaultTools
+      o.enabledTools = []
     }
 
     if (q && q.disabledTools !== undefined) {
@@ -176,7 +178,15 @@ export class SettingsParser {
       o.disabledTools = []
     }
 
-    let t = resolveTools(o)
+    // A request toolset brings all its tools, including those that the global
+    // configuration disabled.
+    for (const n of availableTools) {
+      if (!this.defaultTools.includes(n)) {
+        o.disabledTools.push(n)
+      }
+    }
+
+    const t = resolveTools(o)
 
     if (t.toolsets.length === 0) {
       errs.push(new Error("No toolsets left"))
@@ -190,7 +200,7 @@ export class SettingsParser {
       return r.error(new AggregateError(errs, "Validating settings"))
     }
 
-    let s: Settings = {
+    const s: Settings = {
       dynamic,
       toolsets: t.toolsets,
       tools: t.tools,

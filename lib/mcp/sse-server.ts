@@ -6,12 +6,16 @@
 import type * as sse from "@modelcontextprotocol/sdk/server/sse.js"
 import type * as transport from "@modelcontextprotocol/sdk/shared/transport.js"
 import express from "express"
+import * as utilAbort from "../util/abort.ts"
+import * as context from "../util/context.ts"
 import * as errors from "../util/errors.ts"
 import * as utilExpress from "../util/express.ts"
 import * as result from "../util/result.ts"
+import type {SessionOwner} from "./sessions.ts"
 
 export type SseServerConfig = {
   allowedHostnames: string[]
+  allowedOrigins: string[]
   corsOrigin: string[]
   corsMaxAge: number
   corsAllowedHeaders: string[]
@@ -24,6 +28,7 @@ export type SseServerConfig = {
 }
 
 export type SseServerProtocol = {
+  owner: SessionOwner
   connect(transport: transport.Transport): Promise<void>
 }
 
@@ -32,12 +37,13 @@ export type SseServerProtocols = {
 }
 
 export type SseServerTransports = {
-  create(endpoint: string, res: express.Response): sse.SSEServerTransport
-  retrieve(id: string): result.Result<sse.SSEServerTransport, Error>
+  create(endpoint: string, res: express.Response, owner: SessionOwner): sse.SSEServerTransport
+  retrieve(id: string, req: express.Request): result.Result<sse.SSEServerTransport, Error>
 }
 
 export class SseServer {
   private allowedHostnames: string[]
+  private allowedOrigins: string[]
   private corsOrigin: string[]
   private corsMaxAge: number
   private corsAllowedHeaders: string[]
@@ -50,6 +56,7 @@ export class SseServer {
 
   constructor(config: SseServerConfig) {
     this.allowedHostnames = config.allowedHostnames
+    this.allowedOrigins = config.allowedOrigins
     this.corsOrigin = config.corsOrigin
     this.corsMaxAge = config.corsMaxAge
     this.corsAllowedHeaders = config.corsAllowedHeaders
@@ -66,7 +73,7 @@ export class SseServer {
     // todo: add allowedMethods middleware
     // todo: add supportedMediaTypes middleware
 
-    let allowedHostnames = (r: express.Router): void => {
+    const allowedHostnames = (r: express.Router): void => {
       if (this.allowedHostnames.length !== 0) {
         r.use(utilExpress.allowedHostnames(this.allowedHostnames, (_, res, err) => {
           res.end(errors.format(err))
@@ -74,9 +81,22 @@ export class SseServer {
       }
     }
 
-    let cors = (r: express.Router): void => {
+    const allowedOrigins = (r: express.Router): void => {
+      if (this.allowedOrigins.length !== 0) {
+        const a = [
+          ...this.allowedOrigins,
+          ...utilExpress.originHostnames(this.corsOrigin),
+        ]
+
+        r.use(utilExpress.allowedOrigins(a, (_, res, err) => {
+          res.end(errors.format(err))
+        }))
+      }
+    }
+
+    const cors = (r: express.Router): void => {
       if (this.corsOrigin.length !== 0) {
-        let co: utilExpress.CorsOptions = {
+        const co: utilExpress.CorsOptions = {
           origin: this.corsOrigin,
           maxAge: this.corsMaxAge,
           methods: ["GET", "POST"],
@@ -99,13 +119,13 @@ export class SseServer {
       }
     }
 
-    let guard = (r: express.Router): void => {
+    const guard = (r: express.Router): void => {
       if (this.rateLimitCapacity && this.rateLimitWindow) {
-        let er = new errors.
+        const er = new errors.
           MessageError("Too many requests, please try again later").
           toString()
 
-        let ro: utilExpress.RateLimitOptions = {
+        const ro: utilExpress.RateLimitOptions = {
           capacity: this.rateLimitCapacity,
           window: this.rateLimitWindow,
         }
@@ -116,15 +136,16 @@ export class SseServer {
       }
     }
 
-    let r = express.Router()
+    const r = express.Router()
 
     r.use("/sse", (() => {
-      let r = express.Router()
+      const r = express.Router()
 
       r.use(express.json())
 
       allowedHostnames(r)
       cors(r)
+      allowedOrigins(r)
 
       r.use(this.handlers)
 
@@ -136,12 +157,13 @@ export class SseServer {
     })())
 
     r.use("/messages", (() => {
-      let r = express.Router()
+      const r = express.Router()
 
       r.use(express.json())
 
       allowedHostnames(r)
       cors(r)
+      allowedOrigins(r)
 
       r.use(this.handlers)
 
@@ -157,20 +179,20 @@ export class SseServer {
 
   private async handleSse(req: express.Request, res: express.Response): Promise<void> {
     try {
-      let s = this.protocols.create(req)
+      const s = this.protocols.create(req)
       if (s.err) {
         // It is most likely 400, rather than 500.
-        let err = new errors.MessageError("Creating protocol", {cause: s.err})
+        const err = new errors.MessageError("Creating protocol", {cause: s.err})
         res.writeHead(400)
         res.end(err.toString())
         return
       }
 
-      let t = this.transports.create("/messages", res)
+      const t = this.transports.create("/messages", res, s.v.owner)
 
-      let c = await result.safeAsync(s.v.connect.bind(s.v), t)
+      const c = await result.safeAsync(s.v.connect.bind(s.v), t)
       if (c.err) {
-        let err = new errors.MessageError("Attaching server", {cause: c.err})
+        const err = new errors.MessageError("Attaching server", {cause: c.err})
         res.writeHead(500)
         res.end(err.toString())
         return
@@ -181,7 +203,7 @@ export class SseServer {
           res.end()
         }
       } else {
-        let err = new errors.MessageError("Internal Server Error", {cause: err_})
+        const err = new errors.MessageError("Internal Server Error", {cause: err_})
         res.writeHead(500)
         res.end(err.toString())
       }
@@ -190,33 +212,41 @@ export class SseServer {
 
   private async handleMessages(req: express.Request, res: express.Response): Promise<void> {
     try {
-      let id = req.headers["mcp-session-id"]
+      const id = req.query.sessionId
 
       if (id === undefined || id === "") {
-        // https://github.com/modelcontextprotocol/typescript-sdk/blob/1.15.1/src/server/streamableHttp.ts#L587
-        let err = new errors.MessageError("Bad Request: Mcp-Session-Id header is required")
+        const err = new errors.MessageError("Bad Request: sessionId query parameter is required")
         res.writeHead(400)
         res.end(err.toString())
         return
       }
 
-      if (Array.isArray(id)) {
-        // https://github.com/modelcontextprotocol/typescript-sdk/blob/1.15.1/src/server/streamableHttp.ts#L597
-        let err = new errors.MessageError("Bad Request: Mcp-Session-Id header must be a single value")
+      if (typeof id !== "string") {
+        const err = new errors.MessageError("Bad Request: sessionId query parameter must be a single value")
         res.writeHead(400)
         res.end(err.toString())
         return
       }
 
-      let r = this.transports.retrieve(id)
+      const r = this.transports.retrieve(id, req)
       if (r.err) {
-        let err = new errors.MessageError("Retrieving transport", {cause: r.err})
+        const err = new errors.MessageError("Retrieving transport", {cause: r.err})
         res.writeHead(404)
         res.end(err.toString())
         return
       }
 
-      let h = await result.safeAsync(r.v.handlePostMessage.bind(r.v), req, res)
+      const h = await new Promise<result.Result<void, Error>>((resolve) => {
+        // This request is answered before the message is handled, so its signal
+        // would abort the handler. The protocol aborts it when the stream closes.
+        const ctx: context.Context = {
+          [utilAbort.signalKey]: undefined,
+        }
+
+        context.run(ctx, () => {
+          void result.safeAsync(r.v.handlePostMessage.bind(r.v), req, res, req.body).then(resolve)
+        })
+      })
       if (h.err) {
         // The handlePostMessage will most likely populate the response itself;
         // however, if it does not, we will do it ourselves.
@@ -225,7 +255,7 @@ export class SseServer {
             res.end()
           }
         } else {
-          let err = new errors.MessageError("Handling post message", {cause: h.err})
+          const err = new errors.MessageError("Handling post message", {cause: h.err})
           res.writeHead(500)
           res.end(err.toString())
         }
@@ -237,7 +267,7 @@ export class SseServer {
           res.end()
         }
       } else {
-        let err = new errors.MessageError("Internal Server Error", {cause: err_})
+        const err = new errors.MessageError("Internal Server Error", {cause: err_})
         res.writeHead(500)
         res.end(err.toString())
       }

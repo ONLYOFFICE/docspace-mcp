@@ -103,7 +103,7 @@ User agent sent in the `User-Agent` header for API requests.
 | | |
 |---|---|
 | **Type** | string |
-| **Default** | `@onlyoffice/docspace-mcp v3.4.1` |
+| **Default** | `@onlyoffice/docspace-mcp v3.5.0` |
 | **Attributes** | trimmable |
 | **Transports** | all |
 
@@ -266,7 +266,7 @@ TTL for OAuth access tokens in milliseconds. Set to `0` to disable token expirat
 
 ### DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY
 
-Secret key for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM`. Set to an empty string to disable token signing.
+Secret key for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM`. When empty, the key is derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required. To disable token signing, set `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM` to an empty string.
 
 | | |
 |---|---|
@@ -301,7 +301,7 @@ TTL for OAuth state tokens in milliseconds. Set to `0` to disable token expirati
 
 ### DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY
 
-Secret key for signing OAuth state tokens. Used together with `DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM`. Set to an empty string to disable state token signing.
+Secret key for signing OAuth state tokens. Used together with `DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM`. When empty, the key is derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required. To disable state token signing, set `DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM` to an empty string.
 
 | | |
 |---|---|
@@ -337,6 +337,56 @@ The maximum time to wait for a file operation to complete in milliseconds. Set t
 | **Minimum** | `0` |
 | **Attributes** | trimmable |
 | **Transports** | all |
+
+## Local file options
+
+The `prepare_local_upload` and `upload_local_file` tools upload files of any format, including DOCX, XLSX, PPTX and PDF, which the `upload_file` tool cannot pass as text. They work with the `onlyoffice-apps-mcp/uploads` directory in the temporary directory of the system, for example `C:\Users\me\AppData\Local\Temp\onlyoffice-apps-mcp\uploads` on Windows or `/tmp/onlyoffice-apps-mcp/uploads` on Linux.
+
+Every upload gets a file name of its own, so that conversations that run at the same time, even through one server, never upload each other's files, while the directory stays the same and the AI client has to be given access to it only once:
+
+1. `prepare_local_upload` returns a new file ID and the path to save the file to, which is the directory and the ID as the file name.
+2. The AI saves or copies the file to that path.
+3. `upload_local_file` takes the ID of the room or folder, the file ID and the name to give the file on the portal, uploads the file and removes it from the directory.
+
+The AI client may ask you to allow access to this directory. Allow it once: the directory stays the same for all uploads.
+
+Files left by uploads that never happened or failed are removed by a later `prepare_local_upload` call once a day has passed since their last change. The tools refuse links that lead outside the directory and files larger than 100 MiB.
+
+The tools are available only on the `stdio` transport, so a server shared over HTTP never reads local files and does not offer them. To turn the tools off, list them in [`DOCSPACE_DISABLED_TOOLS`](#docspace_disabled_tools).
+
+### DOCSPACE_LOCAL_DIRECTORY_CLIENT
+
+The absolute path, as the AI client sees it, of the host directory mounted into the Docker container as the exchange directory. A server in a container cannot share its own temporary directory with the AI client, so in the Docker image the local file tools are available only when this option is set.
+
+Mount a separate directory for exchanging files at `/tmp/onlyoffice-apps-mcp/uploads` and pass its path on the host in this option:
+
+```sh
+docker run --interactive --rm \
+  --volume "C:\Users\me\Documents\ONLYOFFICE Apps MCP:/tmp/onlyoffice-apps-mcp/uploads" \
+  --env DOCSPACE_LOCAL_DIRECTORY_CLIENT="C:\Users\me\Documents\ONLYOFFICE Apps MCP" \
+  onlyoffice/docspace-mcp
+```
+
+On Linux, create the directory as your own user before the first run. Docker creates a missing host directory owned by `root`, and the AI client cannot save files to it. Use `--mount` instead of `--volume`, so that a missing directory stops the container with an error instead of being created:
+
+```sh
+mkdir -p "/home/me/ONLYOFFICE Apps MCP"
+docker run --interactive --rm \
+  --mount "type=bind,source=/home/me/ONLYOFFICE Apps MCP,target=/tmp/onlyoffice-apps-mcp/uploads" \
+  --env DOCSPACE_LOCAL_DIRECTORY_CLIENT="/home/me/ONLYOFFICE Apps MCP" \
+  onlyoffice/docspace-mcp
+```
+
+The `prepare_local_upload` tool returns file paths under this path instead of the paths inside the container. The server removes uploaded files from the mounted directory, so mount a separate directory for exchanging files.
+
+| | |
+|---|---|
+| **Type** | absolute path, Windows or POSIX |
+| **Default** | none, the local file tools are off in the Docker image |
+| **Example** | `C:\Users\me\Documents\ONLYOFFICE Apps MCP` |
+| **Attributes** | trimmable |
+| **Transports** | `stdio` |
+| **Distributions** | Docker image |
 
 ## Server options
 
@@ -417,10 +467,41 @@ the token as plain text. If the token is not set, the endpoint is disabled.
 | **Attributes** | trimmable |
 | **Transports** | `sse`, `streamable-http`, `http` |
 
+### DOCSPACE_SERVER_ALLOWED_ORIGINS
+
+The list of allowed origin hostnames for requests to MCP endpoints (e.g.,
+`/sse`, `/messages`, `/mcp`).
+
+Browsers send the `Origin` header with their requests. The server rejects a
+request with `403 Forbidden` when the hostname of its `Origin` header is not
+allowed or the header cannot be parsed, so web pages on other sites cannot
+call tools. Besides the hostnames in this list, the server allows the
+hostnames of the origins listed in [`DOCSPACE_SERVER_CORS_MCP_ORIGIN`], so a
+browser-based MCP client needs its origin listed only there. Requests without
+the `Origin` header, which MCP clients other than browsers send, are not
+affected. Hostnames are compared without the scheme and port. A client that
+runs as a browser extension sends its extension ID as the hostname: list the ID
+to allow one extension, or an entry of the form `<scheme>://*`, such as
+`moz-extension://*`, to allow every extension of that browser. An empty list disables the check, even for the origins listed in
+[`DOCSPACE_SERVER_CORS_MCP_ORIGIN`].
+
+| | |
+|---|---|
+| **Type** | list |
+| **Attributes** | trimmable |
+| **Default** | `localhost,127.0.0.1,[::1]` |
+| **Example** | `example.com,another-example.com` |
+| **Transports** | `sse`, `streamable-http`, `http` |
+
 ### DOCSPACE_SERVER_CORS_MCP_ORIGIN
 
 The list of allowed origins to include in the `Access-Control-Allow-Origin`
 header for CORS requests to MCP endpoints (e.g., `/sse`, `/messages`, `/mcp`).
+
+The hostnames of the listed origins are also allowed by
+[`DOCSPACE_SERVER_ALLOWED_ORIGINS`]. The value `*` adds no hostnames: with it,
+the server responds to CORS requests from any origin, but still rejects
+requests from origins that [`DOCSPACE_SERVER_ALLOWED_ORIGINS`] does not allow.
 
 | | |
 |---|---|
@@ -833,8 +914,8 @@ DOCSPACE_SESSION_INTERVAL=120000 # 2 minutes
 
 This configuration uses HTTP transport with API key authentication and custom
 CORS options. It restricts the allowed origins for CORS requests to a specific
-set of domains. In this shared authentication model, all requests are associated
-with the API key owner.
+set of domains, which also allows these domains to send requests. In this shared
+authentication model, all requests are associated with the API key owner.
 
 ```ini
 DOCSPACE_TRANSPORT=http
@@ -863,4 +944,6 @@ DOCSPACE_SERVER_CORS_MCP_MAX_AGE=1800000 # 30 minutes
 [`DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`]: #docspace_oauth_auth_token_secret_key
 [`DOCSPACE_OAUTH_STATE_TOKEN_ALGORITHM`]: #docspace_oauth_state_token_algorithm
 [`DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY`]: #docspace_oauth_state_token_secret_key
+[`DOCSPACE_SERVER_ALLOWED_ORIGINS`]: #docspace_server_allowed_origins
+[`DOCSPACE_SERVER_CORS_MCP_ORIGIN`]: #docspace_server_cors_mcp_origin
 [`DOCSPACE_REQUEST_QUERY`]: #docspace_request_query

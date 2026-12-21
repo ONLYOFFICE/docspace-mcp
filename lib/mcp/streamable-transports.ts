@@ -4,8 +4,10 @@
  */
 
 import * as streamableHttp from "@modelcontextprotocol/sdk/server/streamableHttp.js"
+import type express from "express"
+import * as utilMcp from "../util/mcp.ts"
 import * as result from "../util/result.ts"
-import type {Session, SessionsCreateOptions} from "./sessions.ts"
+import type {Session, SessionOwner, SessionsCreateOptions} from "./sessions.ts"
 
 export type StreamableTransportsConfig = {
   logger: StreamableTransportsLogger
@@ -33,24 +35,25 @@ export class StreamableTransports {
     this.sessions = config.sessions
   }
 
-  create(): streamableHttp.StreamableHTTPServerTransport {
-    let t = new streamableHttp.StreamableHTTPServerTransport({
+  create(owner: SessionOwner): streamableHttp.StreamableHTTPServerTransport {
+    const t = new streamableHttp.StreamableHTTPServerTransport({
       sessionIdGenerator: () => {
         return crypto.randomUUID()
       },
       onsessioninitialized: (sessionId) => {
-        let o: SessionsCreateOptions = {
+        const o: SessionsCreateOptions = {
           id: sessionId,
+          owner,
           transport: t,
         }
 
-        let s = this.sessions.create(o)
+        const s = this.sessions.create(o)
         if (s.err) {
-          this.logger.error("Creating session", {sessionId, err: s.err})
+          this.logger.error("Creating session", {sessionId: utilMcp.maskSessionId(sessionId), err: s.err})
           return
         }
 
-        this.logger.info("Session created", {sessionId: s.v.id})
+        this.logger.info("Session created", {sessionId: utilMcp.maskSessionId(s.v.id)})
       },
     })
 
@@ -60,26 +63,31 @@ export class StreamableTransports {
         return
       }
 
-      let err = this.sessions.delete(t.sessionId)
+      const err = this.sessions.delete(t.sessionId)
       if (err) {
-        this.logger.error("Deleting session", {sessionId: t.sessionId, err})
+        this.logger.error("Deleting session", {sessionId: utilMcp.maskSessionId(t.sessionId), err})
         return
       }
 
-      this.logger.info("Session deleted", {sessionId: t.sessionId})
+      this.logger.info("Session deleted", {sessionId: utilMcp.maskSessionId(t.sessionId)})
     }
 
     return t
   }
 
-  retrieve(id: string): result.Result<streamableHttp.StreamableHTTPServerTransport, Error> {
-    let s = this.sessions.get(id)
+  retrieve(id: string, req: express.Request): result.Result<streamableHttp.StreamableHTTPServerTransport, Error> {
+    const s = this.sessions.get(id)
     if (s.err) {
       return result.error(new Error("Getting session", {cause: s.err}))
     }
 
     if (!(s.v.transport instanceof streamableHttp.StreamableHTTPServerTransport)) {
       return result.error(new Error("Session transport is not a StreamableHTTPServerTransport"))
+    }
+
+    if (!s.v.owner.accept(req)) {
+      this.logger.warn("Session requested by another user", {sessionId: utilMcp.maskSessionId(id)})
+      return result.error(new Error(`Session ${utilMcp.maskSessionId(id)} not found`))
     }
 
     return result.ok(s.v.transport)

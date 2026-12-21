@@ -62,6 +62,9 @@ users. The `DOCSPACE_BASE_URL` environment variable points to your workspace.
 ### Room
 A room is a shared space where users work together on files. Rooms have types (e.g. collaboration room, public room), configurable access levels, and their own membership lists. Rooms are distinct from folders as they sit at the top level of the ONLYOFFICE Apps hierarchy.
 
+### Form space
+A room of type `1` (formerly Form Filling room) where people fill out PDF forms and their results are collected in the Complete and In process folders. Since ONLYOFFICE Apps 4.0 form spaces are shown in the Forms app rather than in the Rooms section. The MCP server handles them with the tools of the `rooms` toolset, and `get_rooms_folder` lists them with `searchArea` set to `Forms`.
+
 ### API key
 A credential generated in ONLYOFFICE Apps Developer Tools. API keys are used to
 authenticate programmatic access to the ONLYOFFICE Apps API. In the context of the MCP

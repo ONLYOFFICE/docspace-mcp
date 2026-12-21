@@ -11,11 +11,11 @@ This tutorial walks you through managing the entire document lifecycle, from fir
 
 - [How to upload documents and verify their location](#step-1-upload-your-first-draft)
 - [How to have the AI read and reason about a document's contents](#step-3-review-the-document-with-your-mcp-client)
-- [How to update a file with a revised version](#step-4-upload-a-revised-version)
+- [How to upload a revised version](#step-4-upload-a-revised-version)
 - [How to compare the two drafts](#step-5-compare-the-two-drafts)
 - [How to clean up superseded drafts](#step-7-clean-up-old-drafts)
 
-**Tools used:** `upload_file`, `get_file_info`, `download_file_as_text`, `update_file`, `move_batch_items`, `copy_batch_items`, `delete_file`, `get_folder_content`
+**Tools used:** `prepare_local_upload`, `upload_local_file`, `upload_file`, `get_file_info`, `download_file_as_text`, `update_file`, `move_batch_items`, `copy_batch_items`, `delete_file`, `get_folder_content`
 
 ## Before you proceed
 
@@ -25,7 +25,7 @@ This tutorial walks you through managing the entire document lifecycle, from fir
 
 ### Step 1: Upload your first draft
 
-You have the first draft of the product marketing copy. You'll upload it to the `03 — Drafts & Work in Progress` folder inside your project room.
+You have the first draft of the product marketing copy on your computer. You'll upload it to the `03 — Drafts & Work in Progress` folder inside your project room.
 
 **Try this prompt:**
 
@@ -33,7 +33,12 @@ You have the first draft of the product marketing copy. You'll upload it to the 
 Upload the file "launch-brief-v1.docx" to the "03 — Drafts & Work in Progress" folder in the "Meridian Corp — Website Redesign" room.
 ```
 
-**For developers:** The `upload_file` tool accepts a file path and a destination folder ID. When the user specifies a folder by name, the AI first calls `get_folder_content` on the room to resolve the folder name to its ID, then calls `upload_file` with that ID as the destination.
+How the file gets to the portal depends on how your MCP client connects to the server:
+
+- **The server runs on your computer** (the `stdio` transport). The AI uploads the file as it is, in any format, including DOCX, XLSX, PPTX and PDF. Your AI client needs access to files on your computer to copy the draft into the server's exchange directory.
+- **The server runs remotely** (an HTTP transport). The server cannot read files from your computer. It can only create a file from text that the AI passes, so this suits text formats such as TXT, MD or CSV. A DOCX file uploaded this way keeps only the plain text of the draft, without its formatting, images or tables. To upload the original document intact, use the ONLYOFFICE Apps web interface.
+
+**For developers:** On the `stdio` transport, the AI calls `prepare_local_upload` to get a file ID and a path in the [exchange directory](../reference/global-configuration.md#local-file-options), copies the file to that path, and then calls `upload_local_file` with the destination folder ID, the file ID and the file name. The `upload_file` tool does not accept a file path: it takes the destination folder ID, the file name and the file content as text. In both cases, when the user specifies a folder by name, the AI first calls `get_folder_content` on the room to resolve the folder name to its ID.
 
 Once uploaded, verify it landed in the right place:
 
@@ -75,7 +80,7 @@ This workflow is powerful for asynchronous document review — instead of readin
 
 ### Step 4: Upload a revised version
 
-After incorporating feedback, you have a second draft ready. Upload it alongside the first.
+After incorporating feedback, you have a second draft ready. Upload it alongside the first, the same way as in [Step 1](#step-1-upload-your-first-draft).
 
 **Try this prompt:**
 
@@ -83,17 +88,9 @@ After incorporating feedback, you have a second draft ready. Upload it alongside
 Upload "launch-brief-v2.docx" to the "03 — Drafts & Work in Progress" folder.
 ```
 
-Alternatively, if you want to update the existing file record rather than add a new one:
+The revised draft becomes a separate file with its own ID, so both versions stay side by side for comparison.
 
-```text
-Update the file "launch-brief-v1.docx" with the revised version "launch-brief-v2.docx".
-```
-
-This uses `update_file` to replace the file content while preserving the same file record and ID.
-
-**When to use `upload_file` vs `update_file`:**
-- Use `upload_file` when you want to keep both versions side by side (version comparison)
-- Use `update_file` when you want a clean replacement and don't need to preserve the old version
+**Note:** The MCP server cannot replace the content of an existing file. The `update_file` tool only renames a file. To end up with a single file, upload the new version and delete the old one, as shown in [Step 7](#step-7-clean-up-old-drafts).
 
 ### Step 5: Compare the two drafts
 

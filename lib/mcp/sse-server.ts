@@ -6,12 +6,16 @@
 import type * as sse from "@modelcontextprotocol/sdk/server/sse.js"
 import type * as transport from "@modelcontextprotocol/sdk/shared/transport.js"
 import express from "express"
+import * as utilAbort from "../util/abort.ts"
+import * as context from "../util/context.ts"
 import * as errors from "../util/errors.ts"
 import * as utilExpress from "../util/express.ts"
 import * as result from "../util/result.ts"
+import type {SessionOwner} from "./sessions.ts"
 
 export type SseServerConfig = {
   allowedHostnames: string[]
+  allowedOrigins: string[]
   corsOrigin: string[]
   corsMaxAge: number
   corsAllowedHeaders: string[]
@@ -24,6 +28,7 @@ export type SseServerConfig = {
 }
 
 export type SseServerProtocol = {
+  owner: SessionOwner
   connect(transport: transport.Transport): Promise<void>
 }
 
@@ -32,12 +37,13 @@ export type SseServerProtocols = {
 }
 
 export type SseServerTransports = {
-  create(endpoint: string, res: express.Response): sse.SSEServerTransport
-  retrieve(id: string): result.Result<sse.SSEServerTransport, Error>
+  create(endpoint: string, res: express.Response, owner: SessionOwner): sse.SSEServerTransport
+  retrieve(id: string, req: express.Request): result.Result<sse.SSEServerTransport, Error>
 }
 
 export class SseServer {
   private allowedHostnames: string[]
+  private allowedOrigins: string[]
   private corsOrigin: string[]
   private corsMaxAge: number
   private corsAllowedHeaders: string[]
@@ -50,6 +56,7 @@ export class SseServer {
 
   constructor(config: SseServerConfig) {
     this.allowedHostnames = config.allowedHostnames
+    this.allowedOrigins = config.allowedOrigins
     this.corsOrigin = config.corsOrigin
     this.corsMaxAge = config.corsMaxAge
     this.corsAllowedHeaders = config.corsAllowedHeaders
@@ -69,6 +76,19 @@ export class SseServer {
     const allowedHostnames = (r: express.Router): void => {
       if (this.allowedHostnames.length !== 0) {
         r.use(utilExpress.allowedHostnames(this.allowedHostnames, (_, res, err) => {
+          res.end(errors.format(err))
+        }))
+      }
+    }
+
+    const allowedOrigins = (r: express.Router): void => {
+      if (this.allowedOrigins.length !== 0) {
+        const a = [
+          ...this.allowedOrigins,
+          ...utilExpress.originHostnames(this.corsOrigin),
+        ]
+
+        r.use(utilExpress.allowedOrigins(a, (_, res, err) => {
           res.end(errors.format(err))
         }))
       }
@@ -125,6 +145,7 @@ export class SseServer {
 
       allowedHostnames(r)
       cors(r)
+      allowedOrigins(r)
 
       r.use(this.handlers)
 
@@ -142,6 +163,7 @@ export class SseServer {
 
       allowedHostnames(r)
       cors(r)
+      allowedOrigins(r)
 
       r.use(this.handlers)
 
@@ -166,7 +188,7 @@ export class SseServer {
         return
       }
 
-      const t = this.transports.create("/messages", res)
+      const t = this.transports.create("/messages", res, s.v.owner)
 
       const c = await result.safeAsync(s.v.connect.bind(s.v), t)
       if (c.err) {
@@ -190,25 +212,23 @@ export class SseServer {
 
   private async handleMessages(req: express.Request, res: express.Response): Promise<void> {
     try {
-      const id = req.headers["mcp-session-id"]
+      const id = req.query.sessionId
 
       if (id === undefined || id === "") {
-        // https://github.com/modelcontextprotocol/typescript-sdk/blob/1.15.1/src/server/streamableHttp.ts#L587
-        const err = new errors.MessageError("Bad Request: Mcp-Session-Id header is required")
+        const err = new errors.MessageError("Bad Request: sessionId query parameter is required")
         res.writeHead(400)
         res.end(err.toString())
         return
       }
 
-      if (Array.isArray(id)) {
-        // https://github.com/modelcontextprotocol/typescript-sdk/blob/1.15.1/src/server/streamableHttp.ts#L597
-        const err = new errors.MessageError("Bad Request: Mcp-Session-Id header must be a single value")
+      if (typeof id !== "string") {
+        const err = new errors.MessageError("Bad Request: sessionId query parameter must be a single value")
         res.writeHead(400)
         res.end(err.toString())
         return
       }
 
-      const r = this.transports.retrieve(id)
+      const r = this.transports.retrieve(id, req)
       if (r.err) {
         const err = new errors.MessageError("Retrieving transport", {cause: r.err})
         res.writeHead(404)
@@ -216,7 +236,17 @@ export class SseServer {
         return
       }
 
-      const h = await result.safeAsync(r.v.handlePostMessage.bind(r.v), req, res)
+      const h = await new Promise<result.Result<void, Error>>((resolve) => {
+        // This request is answered before the message is handled, so its signal
+        // would abort the handler. The protocol aborts it when the stream closes.
+        const ctx: context.Context = {
+          [utilAbort.signalKey]: undefined,
+        }
+
+        context.run(ctx, () => {
+          void result.safeAsync(r.v.handlePostMessage.bind(r.v), req, res, req.body).then(resolve)
+        })
+      })
       if (h.err) {
         // The handlePostMessage will most likely populate the response itself;
         // however, if it does not, we will do it ourselves.

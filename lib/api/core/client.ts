@@ -147,7 +147,7 @@ export class Client {
     return c
   }
 
-  withBearerAuth(t: string): Client {
+  withBearerAuth(t: () => string): Client {
     const c = this.copy()
 
     const f = c.baseFetch
@@ -159,7 +159,7 @@ export class Client {
 
       input = input.clone()
 
-      const err = injectBearerAuth(input, t)
+      const err = injectBearerAuth(input, t())
       if (err) {
         throw new Error("Injecting bearer authentication.", {cause: err})
       }

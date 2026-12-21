@@ -3,13 +3,20 @@
  * @mergeModuleWith mcp
  */
 
+import type express from "express"
+import * as utilMcp from "../util/mcp.ts"
 import * as result from "../util/result.ts"
 
 export type Session = {
   id: string
+  owner: SessionOwner
   transport: SessionTransport
   createdAt: Date
   expiresAt: Date
+}
+
+export type SessionOwner = {
+  accept(req: express.Request): boolean
 }
 
 export type SessionTransport = {
@@ -22,6 +29,7 @@ export type SessionsConfig = {
 
 export type SessionsCreateOptions = {
   id: string
+  owner: SessionOwner
   transport: SessionTransport
 }
 
@@ -46,6 +54,7 @@ export class Sessions {
 
     let s: Session = {
       id: o.id,
+      owner: o.owner,
       transport: o.transport,
       createdAt,
       expiresAt,
@@ -61,7 +70,7 @@ export class Sessions {
   get(id: string): result.Result<Session, Error> {
     let s = this.m.get(id)
     if (!s) {
-      return result.error(new Error(`Session ${id} not found`))
+      return result.error(new Error(`Session ${utilMcp.maskSessionId(id)} not found`))
     }
 
     const a = new Date()
@@ -69,7 +78,7 @@ export class Sessions {
     const b = s.expiresAt
 
     if (b.getTime() !== 0 && a.getTime() >= b.getTime()) {
-      return result.error(new Error(`Session ${s.id} has expired`))
+      return result.error(new Error(`Session ${utilMcp.maskSessionId(s.id)} has expired`))
     }
 
     s = {...s}
@@ -79,26 +88,26 @@ export class Sessions {
 
   delete(id: string): Error | undefined {
     if (!this.m.delete(id)) {
-      return new Error(`Session ${id} could not be deleted`)
+      return new Error(`Session ${utilMcp.maskSessionId(id)} could not be deleted`)
     }
   }
 
   async close(id: string): Promise<Error | undefined> {
     const s = this.m.get(id)
     if (!s) {
-      return new Error(`Session ${id} not found`)
+      return new Error(`Session ${utilMcp.maskSessionId(id)} not found`)
     }
 
     const r = await result.safeAsync(s.transport.close.bind(s.transport))
     if (r.err) {
-      return new Error(`Closing transport for session ${s.id}`, {cause: r.err})
+      return new Error(`Closing transport for session ${utilMcp.maskSessionId(s.id)}`, {cause: r.err})
     }
   }
 
   async expire(id: string): Promise<Error | undefined> {
     const s = this.m.get(id)
     if (!s) {
-      return new Error(`Session ${id} not found`)
+      return new Error(`Session ${utilMcp.maskSessionId(id)} not found`)
     }
 
     const a = new Date()
@@ -117,7 +126,7 @@ export class Sessions {
 
     const err = await this.close(id)
     if (err) {
-      return new Error(`Closing session ${s.id}`, {cause: err})
+      return new Error(`Closing session ${utilMcp.maskSessionId(s.id)}`, {cause: err})
     }
   }
 
@@ -127,7 +136,7 @@ export class Sessions {
     for (const id of this.m.keys()) {
       const err = await this.close(id)
       if (err) {
-        errs.push(new Error(`Closing session ${id}`, {cause: err}))
+        errs.push(new Error(`Closing session ${utilMcp.maskSessionId(id)}`, {cause: err}))
       }
     }
 
@@ -154,7 +163,7 @@ export class Sessions {
           for (const id of this.m.keys()) {
             const err = await this.expire(id)
             if (err) {
-              rej(new Error(`Expiring session ${id}`, {cause: err}))
+              rej(new Error(`Expiring session ${utilMcp.maskSessionId(id)}`, {cause: err}))
             }
           }
         })()

@@ -10,9 +10,11 @@ import express from "express"
 import * as errors from "../util/errors.ts"
 import * as utilExpress from "../util/express.ts"
 import * as result from "../util/result.ts"
+import type {SessionOwner} from "./sessions.ts"
 
 export type StreamableServerConfig = {
   allowedHostnames: string[]
+  allowedOrigins: string[]
   corsOrigin: string[]
   corsMaxAge: number
   corsAllowedHeaders: string[]
@@ -25,6 +27,7 @@ export type StreamableServerConfig = {
 }
 
 export type StreamableServerProtocol = {
+  owner: SessionOwner
   connect(transport: transport.Transport): Promise<void>
 }
 
@@ -33,12 +36,13 @@ export type StreamableServerProtocols = {
 }
 
 export type StreamableServerTransports = {
-  create(): streamableHttp.StreamableHTTPServerTransport
-  retrieve(id: string): result.Result<streamableHttp.StreamableHTTPServerTransport, Error>
+  create(owner: SessionOwner): streamableHttp.StreamableHTTPServerTransport
+  retrieve(id: string, req: express.Request): result.Result<streamableHttp.StreamableHTTPServerTransport, Error>
 }
 
 export class StreamableServer {
   private allowedHostnames: string[]
+  private allowedOrigins: string[]
   private corsOrigin: string[]
   private corsMaxAge: number
   private corsAllowedHeaders: string[]
@@ -51,6 +55,7 @@ export class StreamableServer {
 
   constructor(config: StreamableServerConfig) {
     this.allowedHostnames = config.allowedHostnames
+    this.allowedOrigins = config.allowedOrigins
     this.corsOrigin = config.corsOrigin
     this.corsMaxAge = config.corsMaxAge
     this.corsAllowedHeaders = config.corsAllowedHeaders
@@ -80,6 +85,20 @@ export class StreamableServer {
             id: null,
           }
 
+          res.json(er)
+        }))
+      }
+    }
+
+    const allowedOrigins = (r: express.Router): void => {
+      if (this.allowedOrigins.length !== 0) {
+        const a = [
+          ...this.allowedOrigins,
+          ...utilExpress.originHostnames(this.corsOrigin),
+        ]
+
+        r.use(utilExpress.allowedOrigins(a, (_, res, err) => {
+          const er = new errors.JsonrpcError(-32000, errors.format(err)).toObject()
           res.json(er)
         }))
       }
@@ -139,6 +158,7 @@ export class StreamableServer {
 
       allowedHostnames(r)
       cors(r)
+      allowedOrigins(r)
 
       r.use(...this.handlers)
 
@@ -174,7 +194,7 @@ export class StreamableServer {
             return
           }
 
-          t = this.transports.create()
+          t = this.transports.create(s.v.owner)
 
           const c = await result.safeAsync(s.v.connect.bind(s.v), t)
           if (c.err) {
@@ -207,7 +227,7 @@ export class StreamableServer {
         res.json(err.toObject())
         return
       } else {
-        const r = this.transports.retrieve(id)
+        const r = this.transports.retrieve(id, req)
         if (r.err) {
           const err = new errors.JsonrpcError(
             -32001,
@@ -284,7 +304,7 @@ export class StreamableServer {
         return
       }
 
-      const r = this.transports.retrieve(id)
+      const r = this.transports.retrieve(id, req)
       if (r.err) {
         const err = new errors.JsonrpcError(
           -32001,

@@ -29,6 +29,11 @@ type Start = {
   cleanup(): Promise<r.Result<void, Error>>
 }
 
+type SessionProtocol = {
+  owner: auth.SessionOwner
+  connect: utilMcp.Protocol["connect"]
+}
+
 async function main(): Promise<void> {
   const l = new utilLogger.Logger(process.stdout, process.stderr)
 
@@ -304,18 +309,28 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       return r.error(new Error("Creating OAuth client", {cause: c.err}))
     }
 
+    let ak = env.oauth.authToken.secretKey
+    if (env.oauth.authToken.algorithm && !ak) {
+      ak = oauth.deriveSecretKey(env.api.oauth.clientSecret, "docspace-mcp oauth auth token")
+    }
+
     const atc: oauth.AuthTokensConfig = {
       algorithm: env.oauth.authToken.algorithm,
       ttl: env.oauth.authToken.ttl,
-      secretKey: env.oauth.authToken.secretKey,
+      secretKey: ak,
     }
 
     const at = new oauth.AuthTokens(atc)
 
+    let sk = env.oauth.stateToken.secretKey
+    if (env.oauth.stateToken.algorithm && !sk) {
+      sk = oauth.deriveSecretKey(env.api.oauth.clientSecret, "docspace-mcp oauth state token")
+    }
+
     const stc: oauth.StateTokensConfig = {
       algorithm: env.oauth.stateToken.algorithm,
       ttl: env.oauth.stateToken.ttl,
-      secretKey: env.oauth.stateToken.secretKey,
+      secretKey: sk,
     }
 
     const st = new oauth.StateTokens(stc)
@@ -454,7 +469,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
   const or = new officeApi.Reference(orc)
 
-  const create = (req: express.Request): r.Result<utilMcp.Protocol, Error> => {
+  const create = (req: express.Request): r.Result<SessionProtocol, Error> => {
     const s = sp.parse(req)
     if (s.err) {
       return r.error(new Error("Parsing settings", {cause: s.err}))
@@ -509,10 +524,12 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       cc.baseUrl = req[auth.authKey].baseUrl
     }
 
+    const owner = new auth.SessionOwner(req)
+
     let c = new apiCore.Client(cc)
 
     if (req[oauth.oauthKey]) {
-      c = c.withBearerAuth(req[oauth.oauthKey].token)
+      c = c.withBearerAuth(owner.oauthToken.bind(owner))
     }
 
     if (req[auth.authKey] && req[auth.authKey].auth) {
@@ -592,7 +609,12 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       }
     }
 
-    return r.ok(mp)
+    const p: SessionProtocol = {
+      owner,
+      connect: mp.connect.bind(mp),
+    }
+
+    return r.ok(p)
   }
 
   let sseSessions: mcp.Sessions | undefined
@@ -614,6 +636,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
     const ssc: mcp.SseServerConfig = {
       allowedHostnames: env.server.allowedHostnames,
+      allowedOrigins: env.server.allowedOrigins,
       corsOrigin: env.server.cors.mcp.origin,
       corsMaxAge: env.server.cors.mcp.maxAge,
       corsAllowedHeaders: [
@@ -659,6 +682,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
 
     const ssc: mcp.StreamableServerConfig = {
       allowedHostnames: env.server.allowedHostnames,
+      allowedOrigins: env.server.allowedOrigins,
       corsOrigin: env.server.cors.mcp.origin,
       corsMaxAge: env.server.cors.mcp.maxAge,
       corsAllowedHeaders: [

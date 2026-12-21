@@ -53,6 +53,8 @@ export class Logger {
   private log(w: LoggerWritable, l: string, m: string, o?: object): void {
     const ctx = context.get()
 
+    const id = ctx[mcp.sessionIdKey]
+
     const now = new Date()
 
     const p: Payload = {
@@ -60,7 +62,7 @@ export class Logger {
       level: l,
       msg: m,
       requestId: ctx[trace.requestIdKey],
-      mcpSessionId: ctx[mcp.sessionIdKey],
+      mcpSessionId: id && mcp.maskSessionId(id),
       mcpRequestId: ctx[mcp.requestIdKey],
       mcpTaskId: ctx[mcp.taskIdKey],
       mcpProgressToken: ctx[mcp.progressTokenKey],

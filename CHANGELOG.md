@@ -74,6 +74,60 @@ Changelog] format and adhering to [Semantic Versioning].
 - Add the "Set up an AI agent" tutorial, the AI rooms terms to the glossary,
   a troubleshooting entry for refused AI room tools, and mention AI rooms in
   the README and the plugin description ([e37a4e6]).
+
+### Changed
+
+- List the access levels of skill sets, knowledge bases and agents
+  in `get_room_access_levels`, and mention in the `archive_room` description
+  that AI rooms cannot be archived ([7d7f7b6]).
+- Explain in the `archive_room` error that AI rooms cannot be archived when
+  the portal refuses to archive one. The portal answers with the same bare
+  403 as for a user who lacks the rights, so the tool looks up the room type
+  only then, and points to `delete_ai_room`, warning that it deletes the room
+  permanently ([d03cdea]).
+- Explain in the `delete_ai_room` error that a room which is not found may
+  have been deleted already, such as by a former call whose operation did not
+  finish in time, or that its ID may be wrong ([d578894]).
+- Refuse an empty title in `create_ai_room` before calling the portal, and
+  trim the spaces around the title. The input schema now declares a minimum
+  length, so clients can check the title too ([acc7caa]).
+- Return `profileId: null` in `get_ai_agent_model` when the agent uses the
+  default model of the portal. The portal omits the field instead, so the
+  tool returned an empty object ([bafe81f]).
+
+### Fixed
+
+- Accept the AI room types (skill set 10, knowledge base 11, agent 12 and
+  the legacy AI agent 9) and the folder types 31–41 in the
+  responses of the existing tools. `get_room_info`, `update_room` and the other
+  tools that return a room failed to parse the response for an AI room
+  ([b7d8883]).
+- Return text, CSV, Markdown, JSON, XML and YAML files as they are in
+  `download_file_as_text`, downloading them through `filehandler.ashx` instead
+  of converting them to plain text. The conversion dropped the markup, such as
+  the frontmatter of a skill. Documents, spreadsheets, presentations and PDF
+  files are still converted ([ae6616a]).
+- Report why each file operation is unresolved in the tools that wait for
+  one, such as `copy_batch_items`, `move_batch_items` and `delete_ai_room`:
+  the error message that the portal sets on the operation, such as a file
+  that a skill set refuses, or that the operation did not finish in
+  time and may still be running. Only the number of unresolved operations
+  was reported ([5aab993]).
+- Wait for a file operation to finish even after the portal reports an error
+  on it, and list the files and folders that the operation processed before
+  it stopped. The portal sets the error while the operation still runs, such
+  as when it refuses one of several files to copy and goes on copying the
+  rest, so the tools returned before the copy ended and reported nothing of
+  the files it had copied ([96e1381]).
+- Do not report the HTTP status 200 in the error of a request that the portal
+  refuses in a successful response, such as an upload of a skill without the
+  frontmatter. The error takes the status from the response envelope when it
+  has one, and says that the portal refused the request otherwise ([62635ad]).
+
+## [3.5.0] - 2026-12-07
+
+### Added
+
 - Add the `prepare_local_upload` and `upload_local_file` tools to the `files`
   toolset. They upload a file of any format, including binary, from the
   computer the server runs on through a chunked upload session, so files no
@@ -107,23 +161,6 @@ Changelog] format and adhering to [Semantic Versioning].
 
 ### Changed
 
-- List the access levels of skill sets, knowledge bases and agents
-  in `get_room_access_levels`, and mention in the `archive_room` description
-  that AI rooms cannot be archived ([7d7f7b6]).
-- Explain in the `archive_room` error that AI rooms cannot be archived when
-  the portal refuses to archive one. The portal answers with the same bare
-  403 as for a user who lacks the rights, so the tool looks up the room type
-  only then, and points to `delete_ai_room`, warning that it deletes the room
-  permanently ([d03cdea]).
-- Explain in the `delete_ai_room` error that a room which is not found may
-  have been deleted already, such as by a former call whose operation did not
-  finish in time, or that its ID may be wrong ([d578894]).
-- Refuse an empty title in `create_ai_room` before calling the portal, and
-  trim the spaces around the title. The input schema now declares a minimum
-  length, so clients can check the title too ([acc7caa]).
-- Return `profileId: null` in `get_ai_agent_model` when the agent uses the
-  default model of the portal. The portal omits the field instead, so the
-  tool returned an empty object ([bafe81f]).
 - Refer to the "My documents" section as "Files" in the `get_my_folder` tool
   descriptions, mentioning the former name, and in the documentation. The tool
   name remains unchanged ([932fe9e]).
@@ -164,34 +201,7 @@ Changelog] format and adhering to [Semantic Versioning].
   to the API later ([41ea974]).
 - Do not run a tool call that the client cancels before its handler starts.
   A request signal that had already aborted was not passed on, so the call
-  still reached the portal, and `run_builder_script` could start a script that
-  nobody waited for ([5daa233]).
-- Accept the AI room types (skill set 10, knowledge base 11, agent 12 and
-  the legacy AI agent 9) and the folder types 31–41 in the
-  responses of the existing tools. `get_room_info`, `update_room` and the other
-  tools that return a room failed to parse the response for an AI room
-  ([b7d8883]).
-- Return text, CSV, Markdown, JSON, XML and YAML files as they are in
-  `download_file_as_text`, downloading them through `filehandler.ashx` instead
-  of converting them to plain text. The conversion dropped the markup, such as
-  the frontmatter of a skill. Documents, spreadsheets, presentations and PDF
-  files are still converted ([ae6616a]).
-- Report why each file operation is unresolved in the tools that wait for
-  one, such as `copy_batch_items`, `move_batch_items` and `delete_ai_room`:
-  the error message that the portal sets on the operation, such as a file
-  that a skill set refuses, or that the operation did not finish in
-  time and may still be running. Only the number of unresolved operations
-  was reported ([5aab993]).
-- Wait for a file operation to finish even after the portal reports an error
-  on it, and list the files and folders that the operation processed before
-  it stopped. The portal sets the error while the operation still runs, such
-  as when it refuses one of several files to copy and goes on copying the
-  rest, so the tools returned before the copy ended and reported nothing of
-  the files it had copied ([96e1381]).
-- Do not report the HTTP status 200 in the error of a request that the portal
-  refuses in a successful response, such as an upload of a skill without the
-  frontmatter. The error takes the status from the response envelope when it
-  has one, and says that the portal refused the request otherwise ([62635ad]).
+  still reached the portal ([5daa233]).
 - Accept the `toolsets`, `enabled_tools` and `disabled_tools` query parameters.
   They were checked against an empty list of allowed values, so any value was
   rejected and the session was not created. They now accept the same values as
@@ -233,9 +243,47 @@ Changelog] format and adhering to [Semantic Versioning].
   to move. It was described as the folders to move the items to, so a model
   could pass the destination folder in it and move that folder instead
   ([ba8ed7f]).
+- Make the SSE transport work. Since it was added in version 3.0.0, the server
+  had answered every message with `400 Bad Request`, because it expected the
+  session ID in the `Mcp-Session-Id` header rather than in the `sessionId`
+  parameter of the URL it gives to the client, and read the request body twice.
+  Tool calls are also no longer aborted once their message is accepted. The
+  session ID in the URL is not written to the log ([352a778]).
 
 ### Security
 
+- Bind HTTP sessions to the user who created them. A request with valid
+  credentials of one user and the `Mcp-Session-Id` of another user's session
+  was executed with the credentials of the session, so a user who knew the ID
+  could act as its owner, read its event stream and close it. Such requests are
+  now answered with `404 Not Found`, as for a session that does not exist. With
+  OAuth, the user is identified by the subject and the audience of the token,
+  and the session uses the token of the latest request, so tools no longer fail
+  with `401 Unauthorized` after the client refreshes the token. With other
+  credentials, a session accepts only the credentials it was created with.
+  Session IDs are written to the log as a short hash
+  ([a38556f]).
+- Add the `DOCSPACE_SERVER_ALLOWED_ORIGINS` option, which rejects requests to
+  the MCP endpoints with `403 Forbidden` when the hostname of their `Origin`
+  header is not allowed, as the MCP specification requires. With the HTTP
+  transport and server credentials, any web page opened in a browser that
+  could reach the server could call tools as the owner of those credentials
+  and read the results, because the default of
+  `DOCSPACE_SERVER_CORS_MCP_ORIGIN` is `*`. By default only `localhost`,
+  `127.0.0.1` and `[::1]` are allowed, and the hostnames of the origins listed
+  in `DOCSPACE_SERVER_CORS_MCP_ORIGIN` are allowed as well, as in
+  `createMcpHandler` of Cloudflare Agents. Requests without the `Origin`
+  header, which MCP clients other than browsers send, are not affected
+  ([09acf2d]).
+- Derive the keys for signing OAuth auth and state tokens from
+  `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256 when
+  `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY` or
+  `DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY` is not set, as the OAuth proxy of
+  FastMCP does. Both keys default to an empty string, and with an empty key the
+  server silently signed and verified these tokens with the `none` algorithm,
+  so anyone could forge them. Without the client secret the server now refuses
+  to start until the keys are set. Signing is disabled only when the algorithm
+  is set to an empty string ([1603b2d]).
 - Update the dependencies bundled into the server to address known
   vulnerabilities: `@modelcontextprotocol/sdk` to v1.32.2, `express` to
   v5.3.0, `express-rate-limit` to v8.7.5 and `zod` to v4.6.7, and their
@@ -614,7 +662,8 @@ There are no noticeable changes in version [3.0.1].
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
-[Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.1...HEAD/
+[Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.0...HEAD/
+[3.5.0]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.1...v3.5.0/
 [3.4.1]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.0...v3.4.1/
 [3.4.0]: https://github.com/onlyoffice/docspace-mcp/compare/v3.3.1...v3.4.0/
 [3.3.1]: https://github.com/onlyoffice/docspace-mcp/compare/v3.3.0...v3.3.1/
@@ -638,7 +687,11 @@ There are no noticeable changes in version [3.0.1].
 [fcc7277]: https://github.com/onlyoffice/docspace-mcp/commit/fcc7277a0a684fd95056f342f9e216a3c70efc2b/
 [3e872dc]: https://github.com/onlyoffice/docspace-mcp/commit/3e872dcdee3a2c5185c11d90d895028f38848470/
 [b0ac900]: https://github.com/onlyoffice/docspace-mcp/commit/b0ac900c60110116483452d79de0192c187ec85e/
+[a38556f]: https://github.com/onlyoffice/docspace-mcp/commit/a38556fef098f03b9edc512fc36f55b7f5576d38/
+[352a778]: https://github.com/onlyoffice/docspace-mcp/commit/352a7783b233f0641c37bac59b720aaffa03829b/
 [4f7a171]: https://github.com/onlyoffice/docspace-mcp/commit/4f7a1711675bf8f4f4a5f3beaaf2ed428bdf8bfc/
+[1603b2d]: https://github.com/onlyoffice/docspace-mcp/commit/1603b2d9b8288a14c1933532d526668096833861/
+[09acf2d]: https://github.com/onlyoffice/docspace-mcp/commit/09acf2d1f00f15d6500f1fc96374639eed0bc747/
 [ba8ed7f]: https://github.com/onlyoffice/docspace-mcp/commit/ba8ed7f6af6a7df419aa1504d569d12468658985/
 [a398d20]: https://github.com/onlyoffice/docspace-mcp/commit/a398d2032dd4f815e223952a11b447a5d2e3e32c/
 [8b58db4]: https://github.com/onlyoffice/docspace-mcp/commit/8b58db4c8ac32a16669309ffba4517e83a01969f/

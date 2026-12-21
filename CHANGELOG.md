@@ -3,6 +3,14 @@
 This document records all notable changes to the project, following the [Keep a
 Changelog] format and adhering to [Semantic Versioning].
 
+## [Unreleased]
+
+### Changed
+
+- Describe in `get_rooms_folder` that it lists the rooms of the Rooms section
+  and which sections `searchArea` switches to. The OpenAI plugin directory
+  flagged the former description, "Get the 'Rooms' folder", as unclear.
+
 ## [3.5.0] - 2026-12-07
 
 ### Added

@@ -793,7 +793,7 @@ export const regularToolsets = [
       {
         name: "get_rooms_folder",
         title: "Get Rooms Folder",
-        description: "Get the 'Rooms' folder. Form spaces of the Forms app are listed only with searchArea set to Forms.",
+        description: "List the rooms of the Rooms section. Set searchArea to list archived rooms, room templates or the form spaces of the Forms app instead.",
         inputSchema: GetRoomsFolderInputJsonSchema,
         outputSchema: GetRoomsFolderOutputJsonSchema,
         annotations: {

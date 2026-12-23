@@ -300,10 +300,16 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       ak = oauth.deriveSecretKey(env.api.oauth.clientSecret, "docspace-mcp oauth auth token")
     }
 
+    const ri = oauth.resourceIdentifier(env.server.baseUrl)
+    if (ri.err) {
+      return r.error(new Error("Creating OAuth resource identifier", {cause: ri.err}))
+    }
+
     const atc: oauth.AuthTokensConfig = {
       algorithm: env.oauth.authToken.algorithm,
       ttl: env.oauth.authToken.ttl,
       secretKey: ak,
+      audience: ri.v,
     }
 
     const at = new oauth.AuthTokens(atc)
@@ -344,6 +350,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       revokeRateLimitWindow: env.server.rateLimits.oauth.revoke.window,
       tokenRateLimitCapacity: env.server.rateLimits.oauth.token.capacity,
       tokenRateLimitWindow: env.server.rateLimits.oauth.token.window,
+      logger,
       client: c.v,
       authTokens: at,
       stateTokens: st,

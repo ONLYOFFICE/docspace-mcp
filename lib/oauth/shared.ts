@@ -69,6 +69,11 @@ export const PartialClientCredentialsSchema = z.object({
 })
 
 /**
+ * {@link https://www.rfc-editor.org/rfc/rfc8707#section-2 | RFC 8707 Reference}
+ */
+export const ResourceSchema = z.union([z.string(), z.array(z.string())])
+
+/**
  * {@link https://www.rfc-editor.org/rfc/rfc6749#section-4.1.1 | RFC 6749 Reference}
  */
 export const AuthorizeRequestSchema = z.object({
@@ -77,6 +82,7 @@ export const AuthorizeRequestSchema = z.object({
   redirect_uri: z.string().optional(),
   scope: z.string().optional(),
   state: z.string().optional(),
+  resource: ResourceSchema.optional(),
 })
 
 /**
@@ -101,6 +107,7 @@ export const AccessTokenRequestSchema = z.object({
   grant_type: z.literal("authorization_code"),
   code: z.string(),
   redirect_uri: z.string().optional(),
+  resource: ResourceSchema.optional(),
 })
 
 /**
@@ -110,6 +117,7 @@ export const RefreshTokenRequestSchema = z.object({
   grant_type: z.literal("refresh_token"),
   refresh_token: z.string(),
   scope: z.string().optional(),
+  resource: ResourceSchema.optional(),
 })
 
 export const TokenRequestSchema = z.union([

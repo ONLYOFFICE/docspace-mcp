@@ -7,6 +7,7 @@ import type http from "node:http"
 import type net from "node:net"
 import test from "node:test"
 import jwt from "jsonwebtoken"
+import {deriveSecretKey} from "../lib/oauth.ts"
 import * as context from "../lib/util/context.ts"
 import {Logger} from "../lib/util/logger.ts"
 import * as utilMcp from "../lib/util/mcp.ts"
@@ -270,6 +271,43 @@ async function sendMessage(u: string, h: Record<string, string>, s: Stream): Pro
   await res.text()
   return res.status
 }
+
+void test.suite("oauth token audience", () => {
+  const ta: [string, string | undefined][] = [
+    ["of another server", "https://attacker.example"],
+    ["without an audience", undefined],
+  ]
+
+  for (const [n, aud] of ta) {
+    void test(`rejects a token ${n}`, async(t) => {
+      const p = await setupPortal(t)
+      const u = await setupOauth(t, p)
+
+      const h = await login(u, {sub: "a", aud: p.url, jti: "a1"})
+      await initialize(u, h)
+
+      const c = jwt.decode(h.Authorization.replace("Bearer ", ""))
+      assert.ok(c && typeof c === "object")
+      assert.equal(c.aud, new URL(u).origin)
+
+      if (aud) {
+        c.aud = aud
+      } else {
+        delete c.aud
+      }
+
+      const k = deriveSecretKey("yyy", "docspace-mcp oauth auth token")
+
+      const res = await post(u, {Authorization: `Bearer ${jwt.sign(c, k)}`}, {method: "ping"})
+      assert.equal(res.status, 401)
+      assert.match(res.headers.get("WWW-Authenticate") ?? "", /^Bearer error="invalid_token"/)
+
+      const b = await readFetchJson(res)
+      assert.ok(b.err === undefined)
+      assert.match(JSON.stringify(b.v), /jwt audience invalid/)
+    })
+  }
+})
 
 void test.suite("session owner", () => {
   void test("binds the sse session to its user", {timeout: 30000}, async(t) => {

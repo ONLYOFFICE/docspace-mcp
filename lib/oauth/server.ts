@@ -12,6 +12,7 @@ import type {AuthTokenPayload} from "./auth.ts"
 import {InvalidAuthTokenError} from "./auth.ts"
 import type {ClientResponse, ClientRevokeRequest, ClientTokenRequest} from "./client.ts"
 import {proxyError} from "./internal.ts"
+import {checkRedirectUri, checkResource, resourceIdentifier} from "./resource.ts"
 import type {
   AuthorizeRequest,
   AuthorizeResponse,
@@ -60,9 +61,14 @@ export type ServerConfig = {
   revokeRateLimitWindow: number
   tokenRateLimitCapacity: number
   tokenRateLimitWindow: number
+  logger: ServerLogger
   client: ServerClient
   authTokens: ServerAuthTokens
   stateTokens: ServerStateTokens
+}
+
+export type ServerLogger = {
+  warn(m: string, o?: object): void
 }
 
 export type ServerClient = {
@@ -106,6 +112,7 @@ export class Server {
   private tokenRateLimitCapacity: number
   private tokenRateLimitWindow: number
 
+  private logger: ServerLogger
   private client: ServerClient
   private authTokens: ServerAuthTokens
   private stateTokens: ServerStateTokens
@@ -141,13 +148,14 @@ export class Server {
     this.tokenRateLimitCapacity = config.tokenRateLimitCapacity
     this.tokenRateLimitWindow = config.tokenRateLimitWindow
 
+    this.logger = config.logger
     this.client = config.client
     this.authTokens = config.authTokens
     this.stateTokens = config.stateTokens
 
-    const pb = r.safeNew(URL, "/", config.baseUrl)
+    const pb = resourceIdentifier(config.baseUrl)
     if (pb.err) {
-      throw new Error("Creating base URL", {cause: pb.v})
+      throw new Error("Creating resource identifier", {cause: pb.err})
     }
 
     const pa = r.safeNew(URL, "/oauth/authorize", config.baseUrl)
@@ -180,12 +188,7 @@ export class Server {
       throw new Error("Creating token URL", {cause: pt.err})
     }
 
-    if (pb.v.href.endsWith("/")) {
-      this.issuer = pb.v.href.slice(0, -1)
-    } else {
-      this.issuer = pb.v.href
-    }
-
+    this.issuer = pb.v
     this.authorizeUrl = pa.v.href
     this.callbackUrl = pc.v.href
     this.introspectUrl = pi.v.href
@@ -542,6 +545,22 @@ export class Server {
       return
     }
 
+    const cu = checkRedirectUri(iq.data.redirect_uri)
+    if (cu.err) {
+      const err = new Error("Checking redirect URI", {cause: cu.err})
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return
+    }
+
+    if (!this.acceptResource(res, iq.data.resource)) {
+      return
+    }
+
     const st: State = {
       redirect_uri: iq.data.redirect_uri,
     }
@@ -853,6 +872,10 @@ export class Server {
       return
     }
 
+    if (!this.acceptResource(res, ib.data.resource)) {
+      return
+    }
+
     let to: ClientTokenRequest | undefined
 
     switch (ib.data.grant_type) {
@@ -920,6 +943,34 @@ export class Server {
 
     res.status(200)
     res.json(ob)
+  }
+
+  /**
+   * {@link https://www.rfc-editor.org/rfc/rfc8707#section-2 | RFC 8707 Reference}
+   */
+  private acceptResource(res: express.Response, resource: string | string[] | undefined): boolean {
+    const a = [resource ?? []].flat().filter((v) => v !== "")
+
+    if (a.length === 0) {
+      this.logger.warn("OAuth request without resource")
+      return true
+    }
+
+    for (const v of a) {
+      const c = checkResource(this.issuer, v)
+      if (c.err) {
+        const err = new Error("Checking resource", {cause: c.err})
+        const er: ErrorResponse = {
+          error: "invalid_target",
+          error_description: errors.format(err),
+        }
+        res.status(400)
+        res.json(er)
+        return false
+      }
+    }
+
+    return true
   }
 }
 

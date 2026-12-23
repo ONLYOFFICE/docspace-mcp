@@ -3,6 +3,31 @@
 This document records all notable changes to the project, following the [Keep a
 Changelog] format and adhering to [Semantic Versioning].
 
+## [Unreleased]
+
+### Changed
+
+- Reject OAuth authorization requests whose `redirect_uri` is not a valid URL,
+  uses the `javascript` or `data` scheme, or uses HTTP with a host other than
+  a loopback address. The MCP specification requires redirect URIs to use HTTPS
+  or a loopback address ([0257f13]).
+- Reject OAuth access tokens that were issued before this version, because they
+  have no audience. Clients have to refresh the token or sign in again
+  ([0257f13]).
+
+### Security
+
+- Check the `resource` parameter ([RFC 8707]) of OAuth authorization and token
+  requests, including refresh token requests, and reject a resource other than
+  this server with `invalid_target`. Before, a malicious MCP server that
+  declared this server as its authorization server could obtain a token of the
+  user who connected to it. A resource is accepted when it is the origin of
+  [`DOCSPACE_SERVER_BASE_URL`] or its `/mcp` or `/sse` endpoint, so the option
+  must match the public address of the server. Requests without `resource` are
+  still accepted and logged as a warning ([0257f13]).
+- Issue OAuth access tokens with the server as the audience and accept only
+  tokens with this audience ([0257f13]).
+
 ## [3.5.1] - 2026-12-21
 
 ### Changed
@@ -550,6 +575,9 @@ There are no noticeable changes in version [3.0.1].
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
+[RFC 8707]: https://www.rfc-editor.org/rfc/rfc8707.html
+[`DOCSPACE_SERVER_BASE_URL`]: docs/reference/global-configuration.md#docspace_server_base_url
+
 [Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.1...HEAD/
 [3.5.1]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.0...v3.5.1/
 [3.5.0]: https://github.com/onlyoffice/docspace-mcp/compare/v3.4.1...v3.5.0/
@@ -573,6 +601,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[0257f13]: https://github.com/onlyoffice/docspace-mcp/commit/0257f13f9e9202ef4c23129d9f5237f68afe6036/
 [2ec43f6]: https://github.com/onlyoffice/docspace-mcp/commit/2ec43f6e2e254b711a12e06c5cda31860e9d0472/
 [a38556f]: https://github.com/onlyoffice/docspace-mcp/commit/a38556fef098f03b9edc512fc36f55b7f5576d38/
 [352a778]: https://github.com/onlyoffice/docspace-mcp/commit/352a7783b233f0641c37bac59b720aaffa03829b/

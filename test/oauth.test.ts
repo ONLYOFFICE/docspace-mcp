@@ -3153,6 +3153,33 @@ void test.suite("oauth server", async() => {
 
         assert.deepEqual(ab.v, eb)
       })
+
+      void test("returns error when state token contains an unsafe redirect URI", async(t) => {
+        const a = await setup(t, {})
+
+        const u = r.safeNew(URL, "/oauth/callback", `http://[${a.address}]:${a.port}/`)
+        assert.ok(u.err === undefined)
+
+        const iat = Math.floor(Date.now() / 1000)
+
+        const s = jwt.sign({iat, nbf: iat, redirect_uri: "http://attacker.example/callback"}, "yyy")
+
+        const q = new URLSearchParams()
+
+        q.set("code", "vvv")
+        q.set("state", s)
+
+        u.v.search = q.toString()
+
+        const i: RequestInit = {
+          redirect: "manual",
+        }
+
+        const res = await r.safeAsync(fetch, u.v, i)
+        assert.ok(res.err === undefined)
+
+        await checkError(res.v, "invalid_request")
+      })
     })
 
     void test.suite("redirect", () => {

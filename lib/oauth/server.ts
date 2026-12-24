@@ -651,6 +651,19 @@ export class Server {
       return
     }
 
+    // The state may be unsigned or issued before redirect URIs were checked.
+    const cu = checkRedirectUri(sd.v.redirect_uri)
+    if (cu.err) {
+      const err = new Error("Checking redirect URI", {cause: cu.err})
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return
+    }
+
     const oq: AuthorizeResponse = {
       code: iq.data.code,
     }

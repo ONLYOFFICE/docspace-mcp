@@ -3632,6 +3632,22 @@ void test.suite("oauth server", async() => {
       })
     })
 
+    void test("keeps the query of the redirect URI", async(t) => {
+      const a = await setup(t, {})
+      const p = await approve(a, new URLSearchParams({redirect_uri: "https://app.example/cb?a=1&b=2", state: "sss"}))
+
+      const res = await requestCallback(a, p.state, p.cookie)
+      assert.equal(res.status, 302)
+
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.origin + l.v.pathname, "https://app.example/cb")
+
+      const {code, ...q} = Object.fromEntries(l.v.searchParams)
+      assert.ok(code)
+      assert.deepEqual(q, {a: "1", b: "2", iss: endpoint(a, "/").origin, state: "sss"})
+    })
+
     void test.suite("browser binding", () => {
       void test("rejects a link approved in another browser", async(t) => {
         const a = await setup(t, {})

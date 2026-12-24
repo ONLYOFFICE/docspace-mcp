@@ -932,11 +932,11 @@ export class Server {
       oq.state = sd.v.state
     }
 
-    const op = new URLSearchParams(oq)
-
     const ou = new URL(sd.v.redirect_uri)
 
-    ou.search = op.toString()
+    for (const [k, v] of Object.entries(oq)) {
+      ou.searchParams.set(k, v)
+    }
 
     res.redirect(ou.href)
   }

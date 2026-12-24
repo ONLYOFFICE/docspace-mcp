@@ -8,10 +8,11 @@ Changelog] format and adhering to [Semantic Versioning].
 ### Changed
 
 - Reject OAuth authorization requests whose `redirect_uri` is not a valid URL,
-  uses the `javascript` or `data` scheme, or uses HTTP with a host other than
-  a loopback address. The MCP specification requires redirect URIs to use HTTPS
-  or a loopback address. The OAuth callback endpoint applies the same check
-  before redirecting to the client ([0257f13], [8231c22]).
+  uses the `javascript`, `data`, `vbscript`, `file`, `blob`, `ftp`, `ws` or
+  `wss` scheme, or uses HTTP with a host other than a loopback address. The MCP
+  specification requires redirect URIs to use HTTPS or a loopback address. The
+  OAuth callback endpoint applies the same check before redirecting to the
+  client ([0257f13], [8231c22]).
 - Reject OAuth access tokens that were issued before this version, because they
   have no audience. Clients have to refresh the token or sign in again
   ([0257f13]).

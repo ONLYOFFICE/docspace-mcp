@@ -55,6 +55,12 @@ export function checkRedirectUri(uri: string): r.Result<void, Error> {
   switch (u.v.protocol) {
   case "javascript:":
   case "data:":
+  case "vbscript:":
+  case "file:":
+  case "blob:":
+  case "ftp:":
+  case "ws:":
+  case "wss:":
     return r.error(new Error("Redirect URI scheme is not allowed"))
 
   case "http:":

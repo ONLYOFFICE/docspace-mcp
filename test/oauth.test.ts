@@ -154,38 +154,92 @@ async function requestAccessToken(a: net.AddressInfo): Promise<string> {
   return b.v.access_token
 }
 
-async function requestState(a: net.AddressInfo, q: URLSearchParams): Promise<string> {
-  const u = r.safeNew(URL, "/oauth/authorize", `http://[${a.address}]:${a.port}/`)
-  assert.ok(u.err === undefined)
+function endpoint(a: net.AddressInfo, path: string): URL {
+  return new URL(path, `http://[${a.address}]:${a.port}/`)
+}
 
-  const p = new URLSearchParams()
+function readCookies(res: Response): string {
+  return res.headers.getSetCookie().map((c) => c.split(";", 1)[0]).join("; ")
+}
 
-  p.set("response_type", "code")
-  p.set("client_id", "xxx")
-  p.set("redirect_uri", "http://localhost:8030")
+function readFields(html: string): Record<string, string> {
+  const f: Record<string, string> = {}
+  for (const m of html.matchAll(/<input type="hidden" name="([^"]*)" value="([^"]*)">/g)) {
+    f[m[1]] = m[2].replaceAll(/&#(\d+);/g, (_, c: string) => String.fromCharCode(Number(c)))
+  }
+  return f
+}
+
+type ConsentForm = {
+  cookie: string
+  fields: Record<string, string>
+}
+
+async function requestConsentForm(a: net.AddressInfo, q: URLSearchParams): Promise<ConsentForm> {
+  const u = endpoint(a, "/oauth/authorize")
+
+  u.searchParams.set("response_type", "code")
+  u.searchParams.set("client_id", "xxx")
+  u.searchParams.set("redirect_uri", "http://localhost:8030")
 
   for (const [k, v] of q.entries()) {
-    p.set(k, v)
+    u.searchParams.set(k, v)
   }
 
-  u.v.search = p.toString()
+  const res = await fetch(u, {redirect: "manual"})
+  assert.equal(res.status, 200)
 
+  return {
+    cookie: readCookies(res),
+    fields: readFields(await res.text()),
+  }
+}
+
+async function submitConsent(a: net.AddressInfo, f: ConsentForm, decision: string): Promise<Response> {
   const i: RequestInit = {
+    method: "POST",
+    headers: {
+      Cookie: f.cookie,
+    },
+    body: new URLSearchParams({...f.fields, decision}),
     redirect: "manual",
   }
 
-  const res = await r.safeAsync(fetch, u.v, i)
-  assert.ok(res.err === undefined)
+  return await fetch(endpoint(a, "/oauth/consent"), i)
+}
 
-  assert.ok(res.v.status === 302)
+type Approval = {
+  state: string
+  cookie: string
+}
 
-  const l = parseFetchLocation(res.v)
+async function approve(a: net.AddressInfo, q: URLSearchParams): Promise<Approval> {
+  const res = await submitConsent(a, await requestConsentForm(a, q), "allow")
+  assert.equal(res.status, 303)
+
+  const l = parseFetchLocation(res)
   assert.ok(l.err === undefined)
 
   const s = l.v.searchParams.get("state")
   assert.ok(s)
 
-  return s
+  return {
+    state: s,
+    cookie: readCookies(res),
+  }
+}
+
+async function requestState(a: net.AddressInfo, q: URLSearchParams): Promise<string> {
+  return (await approve(a, q)).state
+}
+
+async function requestCallback(a: net.AddressInfo, state: string, cookie: string): Promise<Response> {
+  const u = endpoint(a, "/oauth/callback")
+
+  u.searchParams.set("code", "vvv")
+  u.searchParams.set("state", state)
+
+  return await fetch(u, {headers: {Cookie: cookie}, redirect: "manual"})
 }
 
 const foreignResources: string[] = [
@@ -247,8 +301,8 @@ async function requestToken(a: net.AddressInfo, grant: Record<string, string>, r
   return await withAuth(globalThis.fetch)(new URL("/oauth/token", `http://[${a.address}]:${a.port}/`), i)
 }
 
-async function checkError(res: Response, error: string): Promise<void> {
-  assert.equal(res.status, 400)
+async function checkError(res: Response, error: string, status = 400): Promise<void> {
+  assert.equal(res.status, status)
   assert.equal(res.headers.get("Location"), null)
 
   const b = await readFetchJson(res)
@@ -924,6 +978,7 @@ function testUnsupportedMediaType(o: TestUnsupportedMediaTypeOptions): void {
 }
 
 type TestRateLimitOptions = {
+  corsDisabled?: boolean
   env: object
   method: string
   path: string
@@ -935,6 +990,8 @@ type TestRateLimitOptions = {
 }
 
 function testRateLimit(o: TestRateLimitOptions): void {
+  const {corsDisabled} = o
+
   const request = async(a: net.AddressInfo): Promise<Response> => {
     const u = r.safeNew(URL, o.path, `http://[${a.address}]:${a.port}/`)
     assert.ok(u.err === undefined)
@@ -965,20 +1022,25 @@ function testRateLimit(o: TestRateLimitOptions): void {
 
   const check = (h: Headers, o: checkOptions): void => {
     const eh = h.get("Access-Control-Expose-Headers")
-    assert.ok(eh)
 
-    const aa = eh.split(",")
+    if (corsDisabled) {
+      assert.equal(eh, null)
+    } else {
+      assert.ok(eh)
 
-    const ea: string[] = [
-      "RateLimit-Limit",
-      "RateLimit-Policy",
-      "RateLimit-Remaining",
-      "RateLimit-Reset",
-      "Retry-After",
-    ]
+      const aa = eh.split(",")
 
-    for (const h of ea) {
-      assert.ok(aa.includes(h))
+      const ea: string[] = [
+        "RateLimit-Limit",
+        "RateLimit-Policy",
+        "RateLimit-Remaining",
+        "RateLimit-Reset",
+        "Retry-After",
+      ]
+
+      for (const h of ea) {
+        assert.ok(aa.includes(h))
+      }
     }
 
     assert.ok(h.get("RateLimit-Limit") === o.limit)
@@ -2663,7 +2725,6 @@ void test.suite("oauth server", async() => {
   void test.suite("/oauth/authorize", () => {
     type Options =
       TestAllowedHostnamesOptions &
-      TestCorsOptions &
       TestMethodNotAllowedOptions &
       TestRateLimitOptions &
       TestRequestIdReflectionOptions
@@ -2672,6 +2733,7 @@ void test.suite("oauth server", async() => {
       env: {},
       method: "GET",
       path: "/oauth/authorize",
+      corsDisabled: true,
       allowed: "GET",
       contentType: "",
       defaultCapacity: 200,
@@ -2681,7 +2743,6 @@ void test.suite("oauth server", async() => {
     }
 
     testAllowedHostnames(o)
-    testCors(o)
     testMethodNotAllowed(o)
     testRateLimit(o)
     testRequestIdReflection(o)
@@ -2771,54 +2832,98 @@ void test.suite("oauth server", async() => {
       })
     })
 
-    void test.suite("redirect", () => {
-      void test("redirects to upstream", async(t) => {
-        const e: object = {
-          DOCSPACE_OAUTH_BASE_URL: "http://localhost:8020/",
+    void test.suite("consent page", () => {
+      void test("shows the page instead of redirecting to upstream", async(t) => {
+        const a = await setup(t, {})
+
+        const res = await requestAuthorize(a, "https://client.example/callback?a=1", [])
+        assert.equal(res.status, 200)
+        assert.equal(res.headers.get("Location"), null)
+        assert.equal(res.headers.get("Content-Type"), "text/html; charset=utf-8")
+        assert.ok(!readCookies(res).includes("docspace-mcp-consent"))
+
+        const b = await res.text()
+        assert.ok(b.includes('<p class="name">client.example</p>'))
+        assert.ok(b.includes('<p class="uri">https://client.example/callback?a=1</p>'))
+        assert.ok(b.includes(`action="${endpoint(a, "/oauth/consent").href}"`))
+        assert.ok(!b.includes("An application on this computer"))
+      })
+
+      void test("marks applications on this computer", async(t) => {
+        const a = await setup(t, {})
+
+        const res = await requestAuthorize(a, "http://127.0.0.1:8030/callback", [])
+        const b = await res.text()
+        assert.ok(b.includes('<p class="name">127.0.0.1:8030</p>'))
+        assert.ok(b.includes("An application on this computer"))
+      })
+
+      void test("does not mark other schemes as applications on this computer", async(t) => {
+        const a = await setup(t, {})
+
+        const ta: [string, string][] = [
+          ["cursor://anysphere.cursor-mcp/oauth/callback", "cursor://"],
+          ["cursor://localhost/callback", "cursor://"],
+          ["microsoft-edge:https://attacker.example/callback", "microsoft-edge://"],
+        ]
+
+        for (const [v, name] of ta) {
+          const res = await requestAuthorize(a, v, [])
+          const b = await res.text()
+          assert.ok(b.includes(`<p class="name">${name}</p>`), v)
+          assert.ok(b.includes(`<p class="uri">${v}</p>`), v)
+          assert.ok(b.includes("trust this address"), v)
+          assert.ok(!b.includes("on this computer"), v)
         }
+      })
 
-        const a = await setup(t, e)
+      void test("shows the real host of a misleading redirect URI", async(t) => {
+        const a = await setup(t, {})
+        const res = await requestAuthorize(a, "https://claude.ai@attacker.example/callback", [])
+        assert.ok((await res.text()).includes('<p class="name">attacker.example</p>'))
+      })
 
-        const u = r.safeNew(URL, "/oauth/authorize", `http://[${a.address}]:${a.port}/`)
-        assert.ok(u.err === undefined)
+      void test("escapes request parameters", async(t) => {
+        const a = await setup(t, {})
+
+        const x = '"><script>alert(1)</script>'
 
         const q = new URLSearchParams()
 
-        q.set("response_type", "code")
-        q.set("client_id", "xxx")
-        q.set("redirect_uri", "http://localhost:8030")
+        q.set("client_id", x)
+        q.set("redirect_uri", `cursor:${x}`)
+        q.set("state", x)
 
-        u.v.search = q.toString()
+        const u = endpoint(a, "/oauth/authorize")
+        u.search = `response_type=code&${q.toString()}`
 
-        const i: RequestInit = {
-          redirect: "manual",
-        }
+        const res = await fetch(u)
+        const b = await res.text()
+        assert.ok(!b.includes("<script"))
 
-        const res = await r.safeAsync(fetch, u.v, i)
-        assert.ok(res.err === undefined)
+        const f = readFields(b)
+        assert.equal(f.client_id, x)
+        assert.equal(f.redirect_uri, `cursor:${x}`)
+        assert.equal(f.state, x)
+      })
 
-        assert.ok(res.v.status === 302)
+      void test("forbids framing, scripts, caching and cross-origin access", async(t) => {
+        const a = await setup(t, {})
+        const res = await requestAuthorize(a, "http://localhost:8030", [])
 
-        const l = parseFetchLocation(res.v)
-        assert.ok(l.err === undefined)
+        const p = res.headers.get("Content-Security-Policy")
+        assert.ok(p)
+        assert.ok(p.includes("default-src 'none'"))
+        assert.ok(p.includes("frame-ancestors 'none'"))
+        assert.ok(!p.includes("form-action"))
 
-        assert.ok(`${l.v.origin}${l.v.pathname}` === "http://localhost:8020/oauth2/authorize")
+        const m = /<style>([^<]*)<\/style>/.exec(await res.text())
+        assert.ok(m)
+        assert.ok(p.includes(`'sha256-${crypto.createHash("sha256").update(m[1]).digest("base64")}'`))
 
-        const aq = Object.fromEntries(l.v.searchParams.entries())
-
-        const eq: object = {
-          client_id: "xxx",
-          redirect_uri: `http://[${a.address}]:${a.port}/oauth/callback`,
-          response_type: "code",
-          state: aq.state,
-        }
-
-        assert.deepEqual(aq, eq)
-
-        const ab = await readFetchText(res.v)
-        assert.ok(ab.err === undefined)
-
-        assert.ok(ab.v === `Found. Redirecting to ${l.v}`)
+        assert.equal(res.headers.get("X-Frame-Options"), "DENY")
+        assert.equal(res.headers.get("Cache-Control"), "no-store")
+        assert.equal(res.headers.get("Access-Control-Allow-Origin"), null)
       })
     })
 
@@ -2844,11 +2949,8 @@ void test.suite("oauth server", async() => {
 
         for (const v of ownResources) {
           const res = await requestAuthorize(a, "http://localhost:8030", [resolveResource(a, v)])
-          assert.equal(res.status, 302, v)
-
-          const l = parseFetchLocation(res)
-          assert.ok(l.err === undefined)
-          assert.ok(!l.v.searchParams.has("resource"))
+          assert.equal(res.status, 200, v)
+          assert.ok(!("resource" in readFields(await res.text())))
         }
       })
 
@@ -2859,7 +2961,7 @@ void test.suite("oauth server", async() => {
 
         const a = await setup(t, e)
         const res = await requestAuthorize(a, "http://localhost:8030", ["HTTPS://MCP.Example.com/mcp"])
-        assert.equal(res.status, 302)
+        assert.equal(res.status, 200)
       })
     })
 
@@ -2901,7 +3003,7 @@ void test.suite("oauth server", async() => {
 
         for (const v of ta) {
           const res = await requestAuthorize(a, v, [])
-          assert.equal(res.status, 302, v)
+          assert.equal(res.status, 200, v)
         }
       })
     })
@@ -3051,6 +3153,128 @@ void test.suite("oauth server", async() => {
     })
   })
 
+  void test.suite("/oauth/consent", () => {
+    type Options =
+      TestAllowedHostnamesOptions &
+      TestMethodNotAllowedOptions &
+      TestUnsupportedMediaTypeOptions &
+      TestRateLimitOptions &
+      TestRequestIdReflectionOptions
+
+    const o: Options = {
+      env: {},
+      method: "POST",
+      path: "/oauth/consent",
+      corsDisabled: true,
+      allowed: "POST",
+      contentType: "application/x-www-form-urlencoded",
+      defaultCapacity: 200,
+      defaultWindow: 60000,
+      capacityEnv: "DOCSPACE_SERVER_RATE_LIMITS_OAUTH_AUTHORIZE_CAPACITY",
+      windowEnv: "DOCSPACE_SERVER_RATE_LIMITS_OAUTH_AUTHORIZE_WINDOW",
+    }
+
+    testAllowedHostnames(o)
+    testMethodNotAllowed(o)
+    testUnsupportedMediaType(o)
+    testRateLimit(o)
+    testRequestIdReflection(o)
+
+    void test("redirects to upstream after approval", async(t) => {
+      const e: object = {
+        DOCSPACE_OAUTH_BASE_URL: "http://localhost:8020/",
+      }
+
+      const a = await setup(t, e)
+
+      const res = await submitConsent(a, await requestConsentForm(a, new URLSearchParams()), "allow")
+      assert.equal(res.status, 303)
+
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(`${l.v.origin}${l.v.pathname}`, "http://localhost:8020/oauth2/authorize")
+
+      const aq = Object.fromEntries(l.v.searchParams.entries())
+
+      const eq: object = {
+        client_id: "xxx",
+        redirect_uri: endpoint(a, "/oauth/callback").href,
+        response_type: "code",
+        state: aq.state,
+      }
+
+      assert.deepEqual(aq, eq)
+    })
+
+    void test("shows the access denied page after refusal", async(t) => {
+      const a = await setup(t, {})
+
+      const res = await submitConsent(a, await requestConsentForm(a, new URLSearchParams()), "deny")
+      assert.equal(res.status, 200)
+      assert.equal(res.headers.get("Location"), null)
+      assert.deepEqual(res.headers.getSetCookie(), [])
+      assert.ok((await res.text()).includes("Access denied"))
+    })
+
+    void test("rejects a form submitted from another site", async(t) => {
+      const a = await setup(t, {})
+
+      const attacker = await requestConsentForm(a, new URLSearchParams())
+      const victim = await requestConsentForm(a, new URLSearchParams())
+
+      for (const cookie of ["", victim.cookie]) {
+        const res = await submitConsent(a, {cookie, fields: attacker.fields}, "allow")
+        assert.deepEqual(res.headers.getSetCookie(), [])
+        await checkError(res, "invalid_request", 403)
+      }
+    })
+
+    void test("rejects an unsafe redirect URI", async(t) => {
+      const a = await setup(t, {})
+      const f = await requestConsentForm(a, new URLSearchParams())
+      f.fields.redirect_uri = "http://attacker.example/callback"
+      await checkError(await submitConsent(a, f, "allow"), "invalid_request")
+    })
+
+    void test("keeps the CSRF token for pages in other tabs", async(t) => {
+      const a = await setup(t, {})
+      const f = await requestConsentForm(a, new URLSearchParams())
+
+      const u = endpoint(a, "/oauth/authorize")
+      u.search = "response_type=code&client_id=xxx&redirect_uri=http://localhost:8030"
+
+      const res = await fetch(u, {headers: {Cookie: f.cookie}})
+      assert.deepEqual(res.headers.getSetCookie(), [])
+      assert.equal(readFields(await res.text()).csrf, f.fields.csrf)
+    })
+
+    void test.suite("cookies", () => {
+      const ta: [string, string, string][] = [
+        ["http://mcp.example/", "", "; Path=/; HttpOnly; SameSite=Lax"],
+        ["https://mcp.example/", "__Host-", "; Path=/; HttpOnly; Secure; SameSite=Lax"],
+      ]
+
+      for (const [url, prefix, attributes] of ta) {
+        void test(`sets cookies for ${url}`, async(t) => {
+          const a = await setup(t, {DOCSPACE_SERVER_BASE_URL: url})
+
+          let res = await requestAuthorize(a, "http://localhost:8030", [])
+          const f: ConsentForm = {
+            cookie: readCookies(res),
+            fields: readFields(await res.text()),
+          }
+          assert.deepEqual(res.headers.getSetCookie(), [`${prefix}docspace-mcp-csrf=${f.fields.csrf}${attributes}`])
+
+          res = await submitConsent(a, f, "allow")
+          const [c, ...rest] = res.headers.getSetCookie()
+          assert.deepEqual(rest, [])
+          assert.ok(c.startsWith(`${prefix}docspace-mcp-consent=`))
+          assert.ok(c.endsWith(attributes))
+        })
+      }
+    })
+  })
+
   void test.suite("/oauth/callback", () => {
     type Options =
       TestAllowedHostnamesOptions &
@@ -3168,7 +3392,7 @@ void test.suite("oauth server", async() => {
 
         const iat = Math.floor(Date.now() / 1000)
 
-        const s = jwt.sign({iat, nbf: iat, redirect_uri: "http://attacker.example/callback"}, "yyy")
+        const s = jwt.sign({iat, nbf: iat, consent: "xxx", redirect_uri: "http://attacker.example/callback"}, "yyy")
 
         const q = new URLSearchParams()
 
@@ -3201,7 +3425,7 @@ void test.suite("oauth server", async() => {
         q.set("redirect_uri", "http://localhost:8030/app")
         q.set("state", "data")
 
-        const s = await requestState(a, q)
+        const {state: s, cookie} = await approve(a, q)
 
         const u = r.safeNew(URL, "/oauth/callback", `http://[${a.address}]:${a.port}/`)
         assert.ok(u.err === undefined)
@@ -3214,6 +3438,9 @@ void test.suite("oauth server", async() => {
         u.v.search = q.toString()
 
         const i: RequestInit = {
+          headers: {
+            Cookie: cookie,
+          },
           redirect: "manual",
         }
 
@@ -3253,7 +3480,7 @@ void test.suite("oauth server", async() => {
 
         q.set("redirect_uri", "http://localhost:8030/app")
 
-        const s = await requestState(a, q)
+        const {state: s, cookie} = await approve(a, q)
 
         const u = r.safeNew(URL, "/oauth/callback", `http://[${a.address}]:${a.port}/`)
         assert.ok(u.err === undefined)
@@ -3266,6 +3493,9 @@ void test.suite("oauth server", async() => {
         u.v.search = q.toString()
 
         const i: RequestInit = {
+          headers: {
+            Cookie: cookie,
+          },
           redirect: "manual",
         }
 
@@ -3291,6 +3521,42 @@ void test.suite("oauth server", async() => {
         assert.ok(ab.err === undefined)
 
         assert.ok(ab.v === `Found. Redirecting to ${l.v}`)
+      })
+    })
+
+    void test.suite("browser binding", () => {
+      void test("rejects a link approved in another browser", async(t) => {
+        const a = await setup(t, {})
+
+        const q = new URLSearchParams()
+        q.set("redirect_uri", "https://attacker.example/callback")
+
+        const attacker = await approve(a, q)
+        const victim = await approve(a, new URLSearchParams())
+
+        for (const cookie of ["", victim.cookie]) {
+          const res = await requestCallback(a, attacker.state, cookie)
+          assert.deepEqual(res.headers.getSetCookie(), [])
+          await checkError(res, "invalid_request", 403)
+        }
+      })
+
+      void test("rejects a state token without consent", async(t) => {
+        const a = await setup(t, {})
+        const {cookie} = await approve(a, new URLSearchParams())
+        const s = jwt.sign({nbf: 0, redirect_uri: "https://client.example/"}, "yyy")
+        await checkError(await requestCallback(a, s, cookie), "invalid_request")
+      })
+
+      void test("clears the consent cookie after use", async(t) => {
+        const a = await setup(t, {})
+        const {state, cookie} = await approve(a, new URLSearchParams())
+
+        const res = await requestCallback(a, state, cookie)
+        assert.equal(res.status, 302)
+        assert.deepEqual(res.headers.getSetCookie(), [
+          "docspace-mcp-consent=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax",
+        ])
       })
     })
   })

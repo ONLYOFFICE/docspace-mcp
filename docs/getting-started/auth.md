@@ -59,6 +59,18 @@ After creating the application, note the **Client ID** and **Client Secret**
 values. Use these credentials to configure the MCP server or [provide them
 through the MCP client interface.](clients.md)
 
+## Consent page
+
+All MCP clients connect through the same ONLYOFFICE Apps OAuth application, so
+ONLYOFFICE Apps cannot tell them apart. For this reason, the MCP server shows its
+own consent page before the ONLYOFFICE Apps sign-in. The page displays the
+address that will receive access. Select **Allow** only if you started the
+connection yourself and trust the address.
+
+The page appears each time a client connects, but not when it refreshes its
+token. Sign-in has to be completed in the browser where access was allowed, with
+cookies enabled.
+
 ## Other authentication methods
 
 Aside from authenticating with OAuth, the ONLYOFFICE Apps MCP server also allows you to authenticate with:

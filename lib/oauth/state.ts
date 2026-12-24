@@ -18,11 +18,13 @@ export const StateTokenPayloadSchema = z.object({
   exp: z.number().optional(),
   nbf: z.number(),
   iat: z.number(),
+  consent: z.string(),
   redirect_uri: z.string(),
   state: z.string().optional(),
 })
 
 export type State = {
+  consent: string
   redirect_uri: string
   state?: string | undefined
 }
@@ -87,6 +89,7 @@ export class StateTokens {
     }
 
     const st: State = {
+      consent: tp.data.consent,
       redirect_uri: tp.data.redirect_uri,
     }
 
@@ -112,6 +115,7 @@ export class StateTokens {
       exp,
       nbf: iat,
       iat,
+      consent: s.consent,
       redirect_uri: s.redirect_uri,
     }
 

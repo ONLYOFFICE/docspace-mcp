@@ -537,7 +537,7 @@ from the response.
 
 The list of allowed origins to include in the `Access-Control-Allow-Origin`
 header for CORS requests to OAuth endpoints (e.g.,
-`/.well-known/oauth-authorization-server`, `/oauth/authorize`, etc).
+`/.well-known/oauth-authorization-server`, `/oauth/token`, etc).
 
 | | |
 |---|---|
@@ -551,7 +551,7 @@ header for CORS requests to OAuth endpoints (e.g.,
 
 The maximum age in milliseconds to include in the `Access-Control-Max-Age`
 header for CORS requests to OAuth endpoints (e.g.,
-`/.well-known/oauth-authorization-server`, `/oauth/authorize`, etc). Set to `0` to omit the header entirely.
+`/.well-known/oauth-authorization-server`, `/oauth/token`, etc). Set to `0` to omit the header entirely.
 
 | | |
 |---|---|
@@ -649,7 +649,8 @@ The `0` is a special value that disables the rate limit.
 ### DOCSPACE_SERVER_RATE_LIMITS_OAUTH_AUTHORIZE_CAPACITY
 
 The maximum number of requests allowed per window for the OAuth authorization
-endpoint (`/oauth/authorize`).
+endpoint (`/oauth/authorize`) and, separately, for the consent form
+(`/oauth/consent`).
 
 The `0` is a special value that disables the rate limit.
 
@@ -663,8 +664,8 @@ The `0` is a special value that disables the rate limit.
 
 ### DOCSPACE_SERVER_RATE_LIMITS_OAUTH_AUTHORIZE_WINDOW
 
-The time window in milliseconds for the rate limit for the OAuth authorization
-endpoint (`/oauth/authorize`).
+The time window in milliseconds for the rate limits for the OAuth authorization
+endpoint (`/oauth/authorize`) and the consent form (`/oauth/consent`).
 
 The `0` is a special value that disables the rate limit.
 

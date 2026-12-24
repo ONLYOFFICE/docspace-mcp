@@ -85,6 +85,14 @@ export const AuthorizeRequestSchema = z.object({
   resource: ResourceSchema.optional(),
 })
 
+export const ConsentRequestSchema = z.object({
+  client_id: z.string(),
+  redirect_uri: z.string(),
+  state: z.string().optional(),
+  csrf: z.string(),
+  decision: z.enum(["allow", "deny"]),
+})
+
 /**
  * {@link https://www.rfc-editor.org/rfc/rfc7662#section-2.1 | RFC 7662 Reference}
  */

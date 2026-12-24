@@ -73,6 +73,6 @@ export function checkRedirectUri(uri: string): r.Result<void, Error> {
   return r.ok()
 }
 
-function isLoopback(h: string): boolean {
+export function isLoopback(h: string): boolean {
   return h === "localhost" || h === "[::1]" || /^127\.\d+\.\d+\.\d+$/.test(h)
 }

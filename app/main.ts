@@ -367,6 +367,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       stateTokenTtl: env.oauth.stateToken.ttl,
       stateTokens: st,
       codes: new oauth.Codes(sl.v),
+      registrations: new oauth.Registrations(sl.v),
     }
 
     const s = r.safeNew(oauth.Server, sc)

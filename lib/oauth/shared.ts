@@ -207,6 +207,13 @@ export const IntrospectResponseSchema = z.object({
 })
 
 /**
+ * {@link https://www.rfc-editor.org/rfc/rfc7591#section-2 | RFC 7591 Reference}
+ */
+export const RegisterRequestSchema = z.looseObject({
+  redirect_uris: z.array(z.string()).min(1),
+})
+
+/**
  * {@link https://www.rfc-editor.org/rfc/rfc7591#section-3.2.1 | RFC 7591 Reference}
  */
 export const RegisterResponseSchema = z.looseObject({

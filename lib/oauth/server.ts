@@ -15,6 +15,7 @@ import type {Code, CodeExchange} from "./code.ts"
 import type {ConsentPageOptions} from "./consent.ts"
 import {consentPage, consentPageHeaders, deniedPage} from "./consent.ts"
 import {proxyError} from "./internal.ts"
+import {InvalidClientIdError, isRegistered, matchRedirectUri} from "./registration.ts"
 import {checkRedirectUri, checkResource, resourceIdentifier} from "./resource.ts"
 import type {
   AuthorizeRequest,
@@ -36,6 +37,7 @@ import {
   ConsentRequestSchema,
   IntrospectRequestSchema,
   PartialClientCredentialsSchema,
+  RegisterRequestSchema,
   RevokeRequestSchema,
   TokenRequestSchema,
 } from "./shared.ts"
@@ -71,6 +73,7 @@ export type ServerConfig = {
   authTokens: ServerAuthTokens
   stateTokens: ServerStateTokens
   codes: ServerCodes
+  registrations: ServerRegistrations
 }
 
 export type ServerLogger = {
@@ -95,6 +98,11 @@ export type ServerAuthTokens = {
 export type ServerCodes = {
   encode(c: Code): string
   exchange(t: string, e: CodeExchange): r.Result<string, Error>
+}
+
+export type ServerRegistrations = {
+  register(redirectUris: string[]): r.Result<string, Error>
+  verify(clientId: string): r.Result<string[], Error>
 }
 
 export type ServerStateTokens = {
@@ -130,6 +138,7 @@ export class Server {
   private authTokens: ServerAuthTokens
   private stateTokens: ServerStateTokens
   private codes: ServerCodes
+  private registrations: ServerRegistrations
 
   private issuer: string
   private authorizeUrl: string
@@ -173,6 +182,7 @@ export class Server {
     this.authTokens = config.authTokens
     this.stateTokens = config.stateTokens
     this.codes = config.codes
+    this.registrations = config.registrations
 
     const pb = resourceIdentifier(config.baseUrl)
     if (pb.err) {
@@ -323,6 +333,8 @@ export class Server {
     const ao: AuthOptions = {
       clientId: this.clientId,
       clientSecret: this.clientSecret,
+      logger: this.logger,
+      registrations: this.registrations,
     }
 
     const a = auth(ao)
@@ -624,6 +636,14 @@ export class Server {
       return
     }
 
+    if (!this.acceptClient(res, iq.data.client_id, iq.data.redirect_uri)) {
+      return
+    }
+
+    if (this.clientId && iq.data.client_id === this.clientId) {
+      this.logger.warn(sharedClientIdWarning)
+    }
+
     if (!this.acceptResource(res, iq.data.resource)) {
       return
     }
@@ -686,6 +706,10 @@ export class Server {
       }
       res.status(400)
       res.json(er)
+      return
+    }
+
+    if (!this.acceptClient(res, ib.data.client_id, ib.data.redirect_uri)) {
       return
     }
 
@@ -756,9 +780,14 @@ export class Server {
       return
     }
 
+    let ci = ib.data.client_id
+    if (isRegistered(ci)) {
+      ci = this.clientId
+    }
+
     const ao: AuthorizeRequest = {
       response_type: "code",
-      client_id: ib.data.client_id,
+      client_id: ci,
       redirect_uri: this.callbackUrl,
       state: se.v,
     }
@@ -975,14 +1004,38 @@ export class Server {
    * {@link https://www.rfc-editor.org/rfc/rfc7591#section-3 | RFC 7591 Reference}
    */
   private handleRegister(req: express.Request, res: express.Response): void {
+    const ib = RegisterRequestSchema.safeParse(req.body)
+    if (!ib.success) {
+      const err = new Error("Parsing body", {cause: ib.error})
+      const er: ErrorResponse = {
+        error: "invalid_redirect_uri",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return
+    }
+
+    const id = this.registrations.register(ib.data.redirect_uris)
+    if (id.err) {
+      const err = new Error("Registering client", {cause: id.err})
+      const er: ErrorResponse = {
+        error: "invalid_redirect_uri",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return
+    }
+
     // Per RFC 7591, client_id is the only required field in the registration
     // response. However, some clients expect the server to echo back the
     // registration request data. To ensure compatibility, we return the entire
     // request body along with the assigned client_id.
 
     const ob: RegisterResponse = {
-      ...req.body,
-      client_id: this.clientId,
+      ...ib.data,
+      client_id: id.v,
     }
 
     res.status(201)
@@ -1084,7 +1137,7 @@ export class Server {
     switch (ib.data.grant_type) {
     case "authorization_code": {
       const ce: CodeExchange = {
-        clientId: req[authKey].clientId,
+        clientId: req[authKey].presentedId,
         clientAuthenticated: req[authKey].authenticated,
         redirectUri: ib.data.redirect_uri,
         codeVerifier: ib.data.code_verifier,
@@ -1167,6 +1220,45 @@ export class Server {
 
     res.status(200)
     res.json(ob)
+  }
+
+  /**
+   * The redirect URIs of the shared client ID and of the OAuth applications of
+   * users are unknown, so only the consent page protects them.
+   */
+  private acceptClient(res: express.Response, clientId: string, redirectUri: string): boolean {
+    if (!isRegistered(clientId)) {
+      return true
+    }
+
+    let v: r.Result<string[], Error> = r.error(new InvalidClientIdError("Client registration is disabled"))
+    if (this.clientId) {
+      v = this.registrations.verify(clientId)
+    }
+
+    if (v.err) {
+      const err = new Error("Verifying client ID, remove the server from the application and add it again", {cause: v.err})
+      const er: ErrorResponse = {
+        error: "invalid_client",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return false
+    }
+
+    if (!v.v.some((u) => matchRedirectUri(redirectUri, u))) {
+      const err = new Error("Redirect URI is not registered for this client")
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return false
+    }
+
+    return true
   }
 
   /**
@@ -1280,14 +1372,19 @@ declare module "express-serve-static-core" {
 const authKey = Symbol("auth")
 
 type Auth = {
+  presentedId: string
   clientId: string
   clientSecret: string
   authenticated: boolean
 }
 
+const sharedClientIdWarning = "OAuth request with the shared client ID"
+
 type AuthOptions = {
   clientId: string
   clientSecret: string
+  logger: ServerLogger
+  registrations: ServerRegistrations
 }
 
 function auth(o: AuthOptions): express.Handler {
@@ -1330,6 +1427,7 @@ function auth(o: AuthOptions): express.Handler {
       }
 
       req[authKey] = {
+        presentedId: h.v.client_id,
         clientId: h.v.client_id,
         clientSecret: h.v.client_secret,
         authenticated: true,
@@ -1352,8 +1450,20 @@ function auth(o: AuthOptions): express.Handler {
       }
 
       if (!b.data.client_secret) {
-        if (b.data.client_id !== o.clientId) {
-          const err = new Error("Client ID mismatch")
+        let err: Error | undefined
+
+        if (isRegistered(b.data.client_id)) {
+          const v = o.registrations.verify(b.data.client_id)
+          if (v.err) {
+            err = new Error("Verifying client ID", {cause: v.err})
+          }
+        } else if (b.data.client_id === o.clientId) {
+          o.logger.warn(sharedClientIdWarning)
+        } else {
+          err = new Error("Client ID mismatch")
+        }
+
+        if (err) {
           const er: ErrorResponse = {
             error: "invalid_client",
             error_description: errors.format(err),
@@ -1365,6 +1475,7 @@ function auth(o: AuthOptions): express.Handler {
         }
 
         req[authKey] = {
+          presentedId: b.data.client_id,
           clientId: o.clientId,
           clientSecret: o.clientSecret,
           authenticated: false,
@@ -1374,6 +1485,7 @@ function auth(o: AuthOptions): express.Handler {
       }
 
       req[authKey] = {
+        presentedId: b.data.client_id,
         clientId: b.data.client_id,
         clientSecret: b.data.client_secret,
         authenticated: true,
@@ -1395,6 +1507,7 @@ function auth(o: AuthOptions): express.Handler {
     }
 
     req[authKey] = {
+      presentedId: b.data.client_id,
       clientId: b.data.client_id,
       clientSecret: b.data.client_secret,
       authenticated: true,

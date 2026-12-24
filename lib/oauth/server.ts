@@ -92,8 +92,8 @@ export type ServerAuthTokens = {
   verify(t: string): r.Result<[string, AuthTokenPayload], Error>
   unwrap(t: string): r.Result<string, Error>
   encode(t: string): r.Result<[string, AuthTokenPayload], Error>
-  encodeRefresh(t: string): string
-  decodeRefresh(t: string): r.Result<string, Error>
+  encodeRefresh(t: string, clientId: string): string
+  decodeRefresh(t: string, clientId: string): r.Result<string, Error>
 }
 
 export type ServerCodes = {
@@ -1184,7 +1184,7 @@ export class Server {
     }
 
     case "refresh_token": {
-      const rt = this.authTokens.decodeRefresh(ib.data.refresh_token)
+      const rt = this.authTokens.decodeRefresh(ib.data.refresh_token, req[authKey].presentedId)
       if (rt.err) {
         invalidGrant(res, new Error("Decoding refresh token", {cause: rt.err}))
         return
@@ -1231,7 +1231,7 @@ export class Server {
     }
 
     if (td.refresh_token) {
-      ob.refresh_token = this.authTokens.encodeRefresh(td.refresh_token)
+      ob.refresh_token = this.authTokens.encodeRefresh(td.refresh_token, req[authKey].presentedId)
     }
 
     if (td.expires_in && tp.exp) {

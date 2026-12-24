@@ -34,6 +34,13 @@ const LegacyAuthTokenPayloadSchema = z.object({
   sgn: z.string(),
 })
 
+const RefreshTokenPayloadSchema = z.object({
+  tkn: z.string(),
+  client_id: z.string(),
+})
+
+type RefreshTokenPayload = z.infer<typeof RefreshTokenPayloadSchema>
+
 export type AuthTokenPayload = z.infer<typeof AuthTokenPayloadSchema>
 
 export type AuthTokensConfig = {
@@ -128,7 +135,11 @@ export class AuthTokens {
    */
   unwrap(t: string): r.Result<string, Error> {
     if (isSealed("refresh", t)) {
-      return this.decodeRefresh(t)
+      const p = this.openRefresh(t)
+      if (p.err) {
+        return p
+      }
+      return r.ok(p.v.tkn)
     }
 
     const p = jwt.decode(t)
@@ -151,23 +162,50 @@ export class AuthTokens {
     return r.error(new InvalidAuthTokenError("Invalid token"))
   }
 
-  encodeRefresh(t: string): string {
-    return this.sealer.seal("refresh", t)
+  encodeRefresh(t: string, clientId: string): string {
+    const p: RefreshTokenPayload = {tkn: t, client_id: clientId}
+    return this.sealer.seal("refresh", JSON.stringify(p))
   }
 
-  decodeRefresh(t: string): r.Result<string, Error> {
+  /**
+   * {@link https://www.rfc-editor.org/rfc/rfc6749#section-6 | RFC 6749 Reference}
+   */
+  decodeRefresh(t: string, clientId: string): r.Result<string, Error> {
     // Clients connected before the encryption was added hold refresh tokens of
     // ONLYOFFICE Apps. They get a sealed one in exchange.
     if (!isSealed("refresh", t)) {
       return r.ok(t)
     }
 
-    const tt = this.sealer.open("refresh", t)
-    if (tt.err) {
-      return r.error(new InvalidAuthTokenError("Opening token", {cause: tt.err}))
+    const p = this.openRefresh(t)
+    if (p.err) {
+      return p
     }
 
-    return r.ok(tt.v)
+    if (p.v.client_id !== clientId) {
+      return r.error(new InvalidAuthTokenError("Client ID mismatch"))
+    }
+
+    return r.ok(p.v.tkn)
+  }
+
+  private openRefresh(t: string): r.Result<RefreshTokenPayload, Error> {
+    const s = this.sealer.open("refresh", t)
+    if (s.err) {
+      return r.error(new InvalidAuthTokenError("Opening token", {cause: s.err}))
+    }
+
+    const j = r.safeSync(JSON.parse, s.v)
+    if (j.err) {
+      return r.error(new InvalidAuthTokenError("Parsing token", {cause: j.err}))
+    }
+
+    const p = RefreshTokenPayloadSchema.safeParse(j.v)
+    if (!p.success) {
+      return r.error(new InvalidAuthTokenError("Parsing token", {cause: p.error}))
+    }
+
+    return r.ok(p.data)
   }
 
   encode(t: string): r.Result<[string, AuthTokenPayload], Error> {

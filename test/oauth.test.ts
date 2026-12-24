@@ -410,6 +410,10 @@ function sealer(a: net.AddressInfo): Sealer {
   return new Sealer({secretKey: "zzz", audience: `http://[${a.address}]:${a.port}`})
 }
 
+function sealRefresh(s: Sealer, tkn: string, clientId: string): string {
+  return s.seal("refresh", JSON.stringify({tkn, client_id: clientId}))
+}
+
 function openSealed(a: net.AddressInfo, p: SealPurpose, t: string): string {
   const v = sealer(a).open(p, t)
   assert.ok(v.err === undefined)
@@ -4772,6 +4776,24 @@ void test.suite("oauth server", async() => {
       assert.deepEqual(calls, [])
     })
 
+    void test("rejects a refresh token issued to another client", async(t) => {
+      const [a, calls] = await setupUpstream(t)
+      const id = await requestClientId(a, [redirect])
+      const other = await requestClientId(a, [redirect])
+      const s = sealRefresh(sealer(a), "www", id)
+
+      for (const tt of [other, "xxx"]) {
+        const f = {grant_type: "refresh_token", client_id: tt, refresh_token: s}
+        await checkError(await post(a, "/oauth/token", f), "invalid_grant")
+      }
+
+      assert.equal(calls.length, 0)
+
+      const res = await post(a, "/oauth/token", {grant_type: "refresh_token", client_id: id, refresh_token: s})
+      assert.equal(res.status, 200)
+      assert.deepEqual(calls.map((c) => c.refresh_token), ["www"])
+    })
+
     void test("still accepts the shared client ID with any redirect URI", async(t) => {
       const a = await setup(t, env)
 
@@ -5506,7 +5528,7 @@ void test.suite("oauth server", async() => {
         })
 
         const a = await setup(t, {DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`})
-        const s = sealer(a).seal("refresh", "www")
+        const s = sealRefresh(sealer(a), "www", "xxx")
 
         const res = await requestToken(a, {grant_type: "refresh_token", refresh_token: s}, [])
         assert.equal(res.status, 200)
@@ -5525,9 +5547,10 @@ void test.suite("oauth server", async() => {
         const a = await setup(t, {})
 
         const ta: string[] = [
-          new Sealer({secretKey: "zzz", audience: "https://attacker.example"}).seal("refresh", "www"),
-          new Sealer({secretKey: "other", audience: `http://[${a.address}]:${a.port}`}).seal("refresh", "www"),
-          sealer(a).seal("code", "www").replace("mcp-code.", "mcp-refresh."),
+          sealRefresh(new Sealer({secretKey: "zzz", audience: "https://attacker.example"}), "www", "xxx"),
+          sealRefresh(new Sealer({secretKey: "other", audience: `http://[${a.address}]:${a.port}`}), "www", "xxx"),
+          sealer(a).seal("refresh", "www"),
+          sealer(a).seal("code", JSON.stringify({tkn: "www", client_id: "xxx"})).replace("mcp-code.", "mcp-refresh."),
           "mcp-refresh.AAAA",
         ]
 
@@ -6338,7 +6361,7 @@ void test.suite("oauth server", async() => {
 
           assert.ok(ab.v && typeof ab.v === "object")
           assert.ok("refresh_token" in ab.v && typeof ab.v.refresh_token === "string")
-          assert.equal(openSealed(a, "refresh", ab.v.refresh_token), "www")
+          assert.deepEqual(JSON.parse(openSealed(a, "refresh", ab.v.refresh_token)), {tkn: "www", client_id: "xxx"})
         }
 
         await Promise.race([hp, tf()])

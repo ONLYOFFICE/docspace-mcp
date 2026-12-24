@@ -40,6 +40,18 @@ void test.suite("global config", () => {
     assert.ok(x.length === y.length)
   })
 
+  void test("rejects base URLs with a scheme other than HTTP or HTTPS", () => {
+    for (const k of ["DOCSPACE_BASE_URL", "DOCSPACE_OAUTH_BASE_URL", "DOCSPACE_SERVER_BASE_URL"]) {
+      for (const v of ["htps://localhost/", "ftp://localhost/", "localhost:8080"]) {
+        const p = config.EnvSchema.safeParse({[k]: v})
+        assert.ok(!p.success)
+
+        const m = `Expected a URL with HTTP or HTTPS scheme, but got ${v}`
+        assert.ok(p.error.issues.some((i) => i.path[0] === k && i.message === m), `${k}=${v}`)
+      }
+    }
+  })
+
   void test.suite("validates complex combinations", () => {
     type Suite = {
       name: string

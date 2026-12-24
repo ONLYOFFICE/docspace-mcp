@@ -22,6 +22,10 @@ Changelog] format and adhering to [Semantic Versioning].
 - Fix returning error instead of inactive status from the OAuth introspect
   endpoint when the token is invalid, including tokens issued before this
   version ([4846e85]).
+- Fix accepting base URLs with a scheme other than HTTP or HTTPS in
+  [`DOCSPACE_BASE_URL`], [`DOCSPACE_OAUTH_BASE_URL`],
+  [`DOCSPACE_SERVER_BASE_URL`], the `base_url` query parameter and the
+  `X-Mcp-Base-Url` header.
 
 ### Security
 
@@ -584,6 +588,8 @@ There are no noticeable changes in version [3.0.1].
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
 [RFC 8707]: https://www.rfc-editor.org/rfc/rfc8707.html
+[`DOCSPACE_BASE_URL`]: docs/reference/global-configuration.md#docspace_base_url
+[`DOCSPACE_OAUTH_BASE_URL`]: docs/reference/global-configuration.md#docspace_oauth_base_url
 [`DOCSPACE_SERVER_BASE_URL`]: docs/reference/global-configuration.md#docspace_server_base_url
 
 [Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.1...HEAD/

@@ -29,6 +29,13 @@ Changelog] format and adhering to [Semantic Versioning].
 
 ### Security
 
+- Show a consent page with the address of the client before the OAuth sign-in in
+  ONLYOFFICE Apps, and complete the sign-in only in the browser where access was
+  allowed. Before, a link to `/oauth/authorize` with the `redirect_uri` of an
+  attacker sent them the authorization code of a user who had already connected
+  the server. All versions with OAuth, since 3.1.0, are affected. The page and
+  the `/oauth/authorize` endpoint are not available to other sites through CORS
+  ([72aafaf]).
 - Check the `resource` parameter ([RFC 8707]) of OAuth authorization and token
   requests, including refresh token requests, and reject a resource other than
   this server with `invalid_target`. Before, a malicious MCP server that
@@ -615,6 +622,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[72aafaf]: https://github.com/onlyoffice/docspace-mcp/commit/72aafaf3b11be67a1bd2d85d05c50094420744b0/
 [8e27c54]: https://github.com/onlyoffice/docspace-mcp/commit/8e27c549e87349e7ed554f6a0c94b91d73bca51c/
 [ca7747f]: https://github.com/onlyoffice/docspace-mcp/commit/ca7747f9475685f4e7660cf5b2286c3f5d0525d9/
 [8231c22]: https://github.com/onlyoffice/docspace-mcp/commit/8231c224172321709c7863fd637ae43c1d447b65/

@@ -19,7 +19,7 @@ Changelog] format and adhering to [Semantic Versioning].
 
 - Fix returning error instead of inactive status from the OAuth introspect
   endpoint when the token is invalid, including tokens issued before this
-  version.
+  version ([4846e85]).
 
 ### Security
 
@@ -607,6 +607,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[4846e85]: https://github.com/onlyoffice/docspace-mcp/commit/4846e85e640f9fae143be7b3467e41a5e9fd410c/
 [0257f13]: https://github.com/onlyoffice/docspace-mcp/commit/0257f13f9e9202ef4c23129d9f5237f68afe6036/
 [2ec43f6]: https://github.com/onlyoffice/docspace-mcp/commit/2ec43f6e2e254b711a12e06c5cda31860e9d0472/
 [a38556f]: https://github.com/onlyoffice/docspace-mcp/commit/a38556fef098f03b9edc512fc36f55b7f5576d38/

@@ -29,7 +29,8 @@ export function checkResource(identifier: string, resource: string): r.Result<vo
     return r.error(new Error("Resource contains fragment"))
   }
 
-  let p = u.v.pathname
+  // Express matches the paths of the endpoints case-insensitively.
+  let p = u.v.pathname.toLowerCase()
   if (p !== "/" && p.endsWith("/")) {
     p = p.slice(0, -1)
   }

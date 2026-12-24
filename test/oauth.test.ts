@@ -203,6 +203,7 @@ const ownResources: string[] = [
   "/",
   "/mcp",
   "/mcp/",
+  "/MCP",
   "/mcp?toolsets=files",
   "/sse",
 ]

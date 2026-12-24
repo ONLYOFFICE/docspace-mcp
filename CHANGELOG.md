@@ -23,6 +23,10 @@ Changelog] format and adhering to [Semantic Versioning].
   [`DOCSPACE_OAUTH_CLIENT_SECRET`] when OAuth is enabled, even if the signing of
   access tokens is disabled, because the key is also used for encryption
   ([34e3afb]).
+- Give each dynamically registered OAuth client its own client ID instead of the
+  shared one, and reject registration without valid `redirect_uris`. The shared
+  client ID is still accepted and logged as a warning, and a future version will
+  reject it ([7068e31]).
 - Add the `iss` parameter ([RFC 9207]) to the OAuth authorization response
   ([34e3afb]).
 
@@ -63,6 +67,10 @@ Changelog] format and adhering to [Semantic Versioning].
   [`DOCSPACE_SERVER_BASE_URL`] or its `/mcp` or `/sse` endpoint, so the option
   must match the public address of the server. Requests without `resource` are
   still accepted and logged as a warning ([0257f13]).
+- Accept only the redirect URIs that the OAuth client registered. They must match
+  exactly, except for the port of loopback addresses. Before, any address was
+  accepted for any client. Clients with the shared client ID or with their own
+  OAuth application are not checked ([7068e31]).
 - Issue OAuth access tokens with the server as the audience and accept only
   tokens with this audience ([0257f13]).
 
@@ -644,6 +652,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[7068e31]: https://github.com/onlyoffice/docspace-mcp/commit/7068e317549db5bb8930450a034bcd4e2a625c1e/
 [34e3afb]: https://github.com/onlyoffice/docspace-mcp/commit/34e3afb0701d570f9912faa87a991261409676a2/
 [72aafaf]: https://github.com/onlyoffice/docspace-mcp/commit/72aafaf3b11be67a1bd2d85d05c50094420744b0/
 [8e27c54]: https://github.com/onlyoffice/docspace-mcp/commit/8e27c549e87349e7ed554f6a0c94b91d73bca51c/

@@ -4,7 +4,6 @@
  */
 
 import type express from "express"
-import type * as oauth from "../oauth.ts"
 import * as errors from "../util/errors.ts"
 import type * as r from "../util/result.ts"
 import type {Credential} from "./credential.ts"
@@ -48,7 +47,7 @@ export type AuthManagerConfig = {
 }
 
 export type AuthManagerOauthAuthTokens = {
-  decode(t: string): r.Result<[string, oauth.AuthTokenPayload], Error>
+  recognize(t: string): boolean
 }
 
 export type AuthManagerCredentialParser = {
@@ -129,8 +128,7 @@ export class AuthManager {
       if (this.oauthEnabled && h) {
         const a = parseAuthHeader(h)
         if (a.scheme === "bearer") {
-          const d = this.oauthAuthTokens.decode(a.params)
-          if (!d.err) {
+          if (this.oauthAuthTokens.recognize(a.params)) {
             if (
               c.v.baseUrl === "" &&
               c.v.apiKey === "" &&

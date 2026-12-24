@@ -305,11 +305,22 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       return r.error(new Error("Creating OAuth resource identifier", {cause: ri.err}))
     }
 
+    const slc: oauth.SealerConfig = {
+      secretKey: env.oauth.authToken.secretKey || env.api.oauth.clientSecret,
+      audience: ri.v,
+    }
+
+    const sl = r.safeNew(oauth.Sealer, slc)
+    if (sl.err) {
+      return r.error(new Error("Creating OAuth sealer", {cause: sl.err}))
+    }
+
     const atc: oauth.AuthTokensConfig = {
       algorithm: env.oauth.authToken.algorithm,
       ttl: env.oauth.authToken.ttl,
       secretKey: ak,
       audience: ri.v,
+      sealer: sl.v,
     }
 
     const at = new oauth.AuthTokens(atc)
@@ -355,6 +366,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       authTokens: at,
       stateTokenTtl: env.oauth.stateToken.ttl,
       stateTokens: st,
+      codes: new oauth.Codes(sl.v),
     }
 
     const s = r.safeNew(oauth.Server, sc)
@@ -408,7 +420,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
     oauthEnabled: false,
     headerEnabled: env.request.headerEnabled,
     oauthAuthTokens: {
-      decode() {
+      recognize() {
         throw new Error("Not implemented")
       },
     },

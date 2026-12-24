@@ -714,7 +714,6 @@ export const EnvSchema = z.
       ) &&
       o.api.oauth.baseUrl &&
       !o.api.oauth.clientSecret &&
-      o.oauth.authToken.algorithm &&
       !o.oauth.authToken.secretKey
     ) {
       const i: z.core.$ZodSuperRefineIssue = {

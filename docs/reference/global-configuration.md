@@ -242,7 +242,7 @@ The following options are used to configure the behavior of the OAuth server.
 
 ### DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM
 
-Algorithm for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`. Set to an empty string to disable token signing.
+Algorithm for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`. Set to an empty string to disable token signing. The ONLYOFFICE Apps token inside is encrypted in any case.
 
 | | |
 |---|---|
@@ -266,7 +266,7 @@ TTL for OAuth access tokens in milliseconds. Set to `0` to disable token expirat
 
 ### DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY
 
-Secret key for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM`. When empty, the key is derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required. To disable token signing, set `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM` to an empty string.
+Secret key for signing OAuth access tokens and for encrypting the ONLYOFFICE Apps tokens and authorization codes given to clients. Separate keys are derived for signing and encryption. When empty, the keys are derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required, even when signing is disabled. Changing the key requires all users to sign in again. To disable token signing, set `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM` to an empty string.
 
 | | |
 |---|---|

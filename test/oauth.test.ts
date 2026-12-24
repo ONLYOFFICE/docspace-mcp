@@ -9,6 +9,8 @@ import type net from "node:net"
 import test from "node:test"
 import jwt from "jsonwebtoken"
 import * as meta from "../lib/meta.ts"
+import type {SealPurpose} from "../lib/oauth.ts"
+import {Codes, Sealer} from "../lib/oauth.ts"
 import * as r from "../lib/util/result.ts"
 import type {AsyncRequestListener, SetupBinOptions} from "./util.ts"
 import {
@@ -128,7 +130,8 @@ async function requestAccessToken(a: net.AddressInfo): Promise<string> {
   const f = new URLSearchParams()
 
   f.set("grant_type", "authorization_code")
-  f.set("code", "vvv")
+  f.set("code", await requestCode(a))
+  f.set("redirect_uri", "http://localhost:8030")
 
   const i: RequestInit = {
     method: "POST",
@@ -233,13 +236,32 @@ async function requestState(a: net.AddressInfo, q: URLSearchParams): Promise<str
   return (await approve(a, q)).state
 }
 
-async function requestCallback(a: net.AddressInfo, state: string, cookie: string): Promise<Response> {
+async function requestCallback(a: net.AddressInfo, state: string, cookie: string, code = "vvv"): Promise<Response> {
   const u = endpoint(a, "/oauth/callback")
 
-  u.searchParams.set("code", "vvv")
+  u.searchParams.set("code", code)
   u.searchParams.set("state", state)
 
   return await fetch(u, {headers: {Cookie: cookie}, redirect: "manual"})
+}
+
+type CodeOptions = {
+  query?: Record<string, string>
+  code?: string
+}
+
+async function requestCode(a: net.AddressInfo, o: CodeOptions = {}): Promise<string> {
+  const p = await approve(a, new URLSearchParams(o.query))
+  const res = await requestCallback(a, p.state, p.cookie, o.code)
+  assert.equal(res.status, 302)
+
+  const l = parseFetchLocation(res)
+  assert.ok(l.err === undefined)
+
+  const c = l.v.searchParams.get("code")
+  assert.ok(c)
+
+  return c
 }
 
 const foreignResources: string[] = [
@@ -351,6 +373,16 @@ function checkJwtAlg(t: string, alg: jwt.Algorithm, k: string): void {
 
     assert.ok(j.v.signature.length !== 0)
   }
+}
+
+function sealer(a: net.AddressInfo): Sealer {
+  return new Sealer({secretKey: "zzz", audience: `http://[${a.address}]:${a.port}`})
+}
+
+function openSealed(a: net.AddressInfo, p: SealPurpose, t: string): string {
+  const v = sealer(a).open(p, t)
+  assert.ok(v.err === undefined)
+  return v.v
 }
 
 function deriveKey(s: string, i: string): string {
@@ -2575,6 +2607,7 @@ void test.suite("oauth server", async() => {
           code_challenge_methods_supported: [
             "S256",
           ],
+          authorization_response_iss_parameter_supported: true,
         }
 
         assert.deepEqual(ab.v, eb)
@@ -2631,6 +2664,7 @@ void test.suite("oauth server", async() => {
           code_challenge_methods_supported: [
             "S256",
           ],
+          authorization_response_iss_parameter_supported: true,
         }
 
         assert.deepEqual(ab.v, eb)
@@ -3495,8 +3529,11 @@ void test.suite("oauth server", async() => {
 
         const aq = Object.fromEntries(l.v.searchParams.entries())
 
+        assert.match(aq.code, /^mcp-code\./)
+        delete aq.code
+
         const eq: Record<string, string> = {
-          code: "vvv",
+          iss: `http://[${a.address}]:${a.port}`,
           state: "data",
         }
 
@@ -3550,8 +3587,11 @@ void test.suite("oauth server", async() => {
 
         const aq = Object.fromEntries(l.v.searchParams.entries())
 
+        assert.match(aq.code, /^mcp-code\./)
+        delete aq.code
+
         const eq: Record<string, string> = {
-          code: "vvv",
+          iss: `http://[${a.address}]:${a.port}`,
         }
 
         assert.deepEqual(aq, eq)
@@ -4591,6 +4631,7 @@ void test.suite("oauth server", async() => {
 
         const hf = async(): Promise<void> => {
           const e: object = {
+            DOCSPACE_SERVER_BASE_URL: wu,
             DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
           }
 
@@ -4720,8 +4761,8 @@ void test.suite("oauth server", async() => {
       windowEnv: "DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_WINDOW",
       skipCredentials: false,
       body: {
-        grant_type: "authorization_code",
-        code: "vvv",
+        grant_type: "refresh_token",
+        refresh_token: "zzz",
       },
     }
 
@@ -4859,7 +4900,8 @@ void test.suite("oauth server", async() => {
         const f = new URLSearchParams()
 
         f.set("grant_type", "authorization_code")
-        f.set("code", "vvv")
+        f.set("code", await requestCode(a))
+        f.set("redirect_uri", "http://localhost:8030")
 
         const i: RequestInit = {
           method: "POST",
@@ -4920,7 +4962,8 @@ void test.suite("oauth server", async() => {
           const f = new URLSearchParams()
 
           f.set("grant_type", "authorization_code")
-          f.set("code", "vvv")
+          f.set("code", await requestCode(a))
+          f.set("redirect_uri", "http://localhost:8030")
 
           const i: RequestInit = {
             method: "POST",
@@ -4955,7 +4998,7 @@ void test.suite("oauth server", async() => {
 
     void test.suite("resource", () => {
       const ta: Record<string, string>[] = [
-        {grant_type: "authorization_code", code: "vvv"},
+        {grant_type: "authorization_code"},
         {grant_type: "refresh_token", refresh_token: "zzz"},
       ]
 
@@ -4963,7 +5006,7 @@ void test.suite("oauth server", async() => {
         DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_CAPACITY: 0,
       }
 
-      for (const tt of ta) {
+      for (const {...tt} of ta) {
         void test(`rejects foreign resources for ${tt.grant_type} without calling upstream`, async(t) => {
           const [hs, ha] = await setupHttp(t)
 
@@ -4974,6 +5017,11 @@ void test.suite("oauth server", async() => {
           })
 
           const a = await setup(t, {...e, DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`})
+
+          if (tt.grant_type === "authorization_code") {
+            tt.code = await requestCode(a)
+            tt.redirect_uri = "http://localhost:8030"
+          }
 
           for (const v of foreignResources) {
             const res = await requestToken(a, tt, [resolveResource(a, v)])
@@ -4995,6 +5043,11 @@ void test.suite("oauth server", async() => {
 
           const a = await setup(t, {...e, DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`})
 
+          if (tt.grant_type === "authorization_code") {
+            tt.code = await requestCode(a)
+            tt.redirect_uri = "http://localhost:8030"
+          }
+
           for (const v of ownResources) {
             const res = await requestToken(a, tt, [resolveResource(a, v)])
             assert.equal(res.status, 200, v)
@@ -5008,6 +5061,164 @@ void test.suite("oauth server", async() => {
           }
         })
       }
+    })
+
+    void test.suite("authorization code", () => {
+      const verifier = "a".repeat(43)
+      const challenge = crypto.createHash("sha256").update(verifier).digest("base64url")
+      const redirect = "http://localhost:8030"
+      const pkce = {code_challenge: challenge, code_challenge_method: "S256"}
+
+      const setupPublic = async(t: test.TestContext): Promise<[net.AddressInfo, Record<string, string>[]]> => {
+        const [hs, ha] = await setupHttp(t)
+
+        const calls: Record<string, string>[] = []
+        hs.on("request", (req, res) => {
+          void (async() => {
+            const f = await readHttpForm(req)
+            assert.ok(f.err === undefined)
+            calls.push(f.v as Record<string, string>)
+            await sendAccessToken(req, res)
+          })()
+        })
+
+        const a = await setup(t, {
+          DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
+          DOCSPACE_OAUTH_CLIENT_ID: "xxx",
+          DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
+          DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_CAPACITY: 0,
+        })
+
+        return [a, calls]
+      }
+
+      const exchange = async(a: net.AddressInfo, f: Record<string, string>): Promise<Response> => {
+        const body = new URLSearchParams({grant_type: "authorization_code", client_id: "xxx", ...f})
+        return await fetch(endpoint(a, "/oauth/token"), {method: "POST", body})
+      }
+
+      void test("exchanges the code with the right verifier", async(t) => {
+        const [a, calls] = await setupPublic(t)
+        const code = await requestCode(a, {query: pkce})
+
+        let res = await exchange(a, {code, redirect_uri: redirect, code_verifier: verifier})
+        assert.equal(res.status, 200)
+
+        res = await exchange(a, {code, code_verifier: verifier})
+        assert.equal(res.status, 200)
+
+        assert.deepEqual(calls.map((c) => c.code), ["vvv", "vvv"])
+      })
+
+      void test("rejects a code that does not match the request", async(t) => {
+        const [a, calls] = await setupPublic(t)
+        const code = await requestCode(a, {query: pkce})
+        const plain = await requestCode(a)
+        const other = await requestCode(a, {query: {...pkce, client_id: "other"}})
+
+        const ta: Record<string, string>[] = [
+          {code},
+          {code, code_verifier: "b".repeat(43)},
+          {code, code_verifier: verifier, redirect_uri: "https://attacker.example/cb"},
+          {code: plain, redirect_uri: redirect},
+          {code: plain, redirect_uri: redirect, code_verifier: verifier},
+          {code: plain, client_secret: "yyy"},
+          {code: other, code_verifier: verifier},
+          {code: "vvv", code_verifier: verifier},
+          {code: `${code.slice(0, -4)}AAAA`, code_verifier: verifier},
+        ]
+
+        for (const tt of ta) {
+          await checkError(await exchange(a, tt), "invalid_grant")
+        }
+
+        assert.deepEqual(calls, [])
+      })
+
+      void test("accepts a code without PKCE from a client with a secret", async(t) => {
+        const [a, calls] = await setupPublic(t)
+        const code = await requestCode(a)
+
+        const res = await exchange(a, {code, redirect_uri: redirect, client_secret: "yyy"})
+        assert.equal(res.status, 200)
+        assert.equal(calls.length, 1)
+      })
+
+      void test("rejects an expired code", (t) => {
+        t.mock.timers.enable({apis: ["Date"], now: 1})
+
+        const c = new Codes(new Sealer({secretKey: "zzz", audience: "x"}))
+        const code = c.encode({code: "vvv", client_id: "xxx", redirect_uri: redirect})
+        const e = {clientId: "xxx", clientAuthenticated: true, redirectUri: redirect, codeVerifier: undefined}
+
+        t.mock.timers.tick(5 * 60 * 1000 - 1)
+        assert.equal(c.exchange(code, e).v, "vvv")
+
+        t.mock.timers.tick(1)
+        assert.match(c.exchange(code, e).err?.message ?? "", /expired/)
+      })
+
+      void test("rejects a challenge that is not S256", async(t) => {
+        const a = await setup(t, {})
+
+        const ta: Record<string, string>[] = [
+          {code_challenge: challenge},
+          {code_challenge: challenge, code_challenge_method: "plain"},
+          {code_challenge: "short", code_challenge_method: "S256"},
+        ]
+
+        for (const tt of ta) {
+          const q = new URLSearchParams({response_type: "code", client_id: "xxx", redirect_uri: redirect, ...tt})
+          await checkError(await fetch(endpoint(a, `/oauth/authorize?${q.toString()}`)), "invalid_request")
+        }
+      })
+    })
+
+    void test.suite("sealed refresh token", () => {
+      void test("opens the token for upstream", async(t) => {
+        const [hs, ha] = await setupHttp(t)
+
+        const tokens: unknown[] = []
+        hs.on("request", (req, res) => {
+          void (async() => {
+            const f = await readHttpForm(req)
+            assert.ok(f.err === undefined)
+            tokens.push(f.v.refresh_token ?? f.v.token)
+            await sendAccessToken(req, res)
+          })()
+        })
+
+        const a = await setup(t, {DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`})
+        const s = sealer(a).seal("refresh", "www")
+
+        const res = await requestToken(a, {grant_type: "refresh_token", refresh_token: s}, [])
+        assert.equal(res.status, 200)
+
+        const rv = await withAuth(globalThis.fetch)(endpoint(a, "/oauth/revoke"), {
+          method: "POST",
+          headers: {"Content-Type": "application/x-www-form-urlencoded"},
+          body: new URLSearchParams({token: s}).toString(),
+        })
+        assert.equal(rv.status, 200)
+
+        assert.deepEqual(tokens, ["www", "www"])
+      })
+
+      void test("rejects a token sealed for another server or purpose", async(t) => {
+        const a = await setup(t, {})
+
+        const ta: string[] = [
+          new Sealer({secretKey: "zzz", audience: "https://attacker.example"}).seal("refresh", "www"),
+          new Sealer({secretKey: "other", audience: `http://[${a.address}]:${a.port}`}).seal("refresh", "www"),
+          sealer(a).seal("code", "www").replace("mcp-code.", "mcp-refresh."),
+          "mcp-refresh.AAAA",
+        ]
+
+        for (const tt of ta) {
+          const res = await requestToken(a, {grant_type: "refresh_token", refresh_token: tt}, [])
+          await checkError(res, "invalid_grant")
+        }
+      })
     })
 
     void test.suite("upstream request parameters", () => {
@@ -5048,7 +5259,8 @@ void test.suite("oauth server", async() => {
           const f = new URLSearchParams()
 
           f.set("grant_type", "authorization_code")
-          f.set("code", "vvv")
+          f.set("code", await requestCode(sa))
+          f.set("redirect_uri", "http://localhost:8030")
 
           const i: RequestInit = {
             method: "POST",
@@ -5216,7 +5428,6 @@ void test.suite("oauth server", async() => {
           const e: object = {
             DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
             DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM: "",
-            DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "",
           }
 
           const a = await setup(t, e)
@@ -5624,9 +5835,10 @@ void test.suite("oauth server", async() => {
     })
 
     void test.suite("auth token payload", () => {
-      void test("embeds upstream token in auth token payload", async(t) => {
+      void test("seals upstream token in auth token payload", async(t) => {
         const [hs, ha] = await setupHttp(t)
 
+        let ut: string | undefined
         let hj: jwt.Jwt | null | undefined
 
         const hp = onRequest(t, hs, async(_, res) => {
@@ -5644,6 +5856,7 @@ void test.suite("oauth server", async() => {
 
           const decode = jwt.decode as (t: string, o: jwt.DecodeOptions) => jwt.Jwt | null
 
+          ut = t.v
           hj = decode(t.v, co)
           assert.ok(hj)
 
@@ -5678,9 +5891,9 @@ void test.suite("oauth server", async() => {
 
           assert.ok(typeof j.payload === "object")
 
-          assert.deepEqual(j.payload.hdr, hj.header)
-          assert.deepEqual(j.payload.pld, hj.payload)
-          assert.deepEqual(j.payload.sgn, hj.signature)
+          assert.deepEqual(Object.keys(j.payload).sort(), ["aud", "exp", "iat", "nbf", "tkn"])
+          assert.ok(!JSON.stringify(j.payload).includes(hj.signature))
+          assert.deepEqual(openSealed(a, "access", j.payload.tkn as string), ut)
         }
 
         await Promise.race([hp, tf()])
@@ -5721,7 +5934,8 @@ void test.suite("oauth server", async() => {
           const f = new URLSearchParams()
 
           f.set("grant_type", "authorization_code")
-          f.set("code", "vvv")
+          f.set("code", await requestCode(a))
+          f.set("redirect_uri", "http://localhost:8030")
 
           const i: RequestInit = {
             method: "POST",
@@ -5751,7 +5965,7 @@ void test.suite("oauth server", async() => {
         await Promise.race([hp, tf()])
       })
 
-      void test("returns refresh_token from upstream", async(t) => {
+      void test("returns sealed refresh_token from upstream", async(t) => {
         const [hs, ha] = await setupHttp(t)
 
         const hp = onRequest(t, hs, async(_, res) => {
@@ -5805,11 +6019,9 @@ void test.suite("oauth server", async() => {
           const ab = await readFetchJson(res.v)
           assert.ok(ab.err === undefined)
 
-          const eb: object = {
-            refresh_token: "www",
-          }
-
-          assert.partialDeepStrictEqual(ab.v, eb)
+          assert.ok(ab.v && typeof ab.v === "object")
+          assert.ok("refresh_token" in ab.v && typeof ab.v.refresh_token === "string")
+          assert.equal(openSealed(a, "refresh", ab.v.refresh_token), "www")
         }
 
         await Promise.race([hp, tf()])
@@ -5882,7 +6094,8 @@ void test.suite("oauth server", async() => {
                 const f = new URLSearchParams()
 
                 f.set("grant_type", "authorization_code")
-                f.set("code", "vvv")
+                f.set("code", await requestCode(a))
+                f.set("redirect_uri", "http://localhost:8030")
 
                 const i: RequestInit = {
                   method: "POST",

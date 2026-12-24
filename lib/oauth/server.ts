@@ -11,6 +11,7 @@ import * as r from "../util/result.ts"
 import type {AuthTokenPayload} from "./auth.ts"
 import {InvalidAuthTokenError} from "./auth.ts"
 import type {ClientResponse, ClientRevokeRequest, ClientTokenRequest} from "./client.ts"
+import type {Code, CodeExchange} from "./code.ts"
 import type {ConsentPageOptions} from "./consent.ts"
 import {consentPage, consentPageHeaders, deniedPage} from "./consent.ts"
 import {proxyError} from "./internal.ts"
@@ -69,6 +70,7 @@ export type ServerConfig = {
   client: ServerClient
   authTokens: ServerAuthTokens
   stateTokens: ServerStateTokens
+  codes: ServerCodes
 }
 
 export type ServerLogger = {
@@ -84,8 +86,15 @@ export type ServerClient = {
 
 export type ServerAuthTokens = {
   verify(t: string): r.Result<[string, AuthTokenPayload], Error>
-  decode(t: string): r.Result<[string, AuthTokenPayload], Error>
+  unwrap(t: string): r.Result<string, Error>
   encode(t: string): r.Result<[string, AuthTokenPayload], Error>
+  encodeRefresh(t: string): string
+  decodeRefresh(t: string): r.Result<string, Error>
+}
+
+export type ServerCodes = {
+  encode(c: Code): string
+  exchange(t: string, e: CodeExchange): r.Result<string, Error>
 }
 
 export type ServerStateTokens = {
@@ -120,6 +129,7 @@ export class Server {
   private client: ServerClient
   private authTokens: ServerAuthTokens
   private stateTokens: ServerStateTokens
+  private codes: ServerCodes
 
   private issuer: string
   private authorizeUrl: string
@@ -162,6 +172,7 @@ export class Server {
     this.client = config.client
     this.authTokens = config.authTokens
     this.stateTokens = config.stateTokens
+    this.codes = config.codes
 
     const pb = resourceIdentifier(config.baseUrl)
     if (pb.err) {
@@ -546,6 +557,7 @@ export class Server {
       code_challenge_methods_supported: [
         "S256",
       ],
+      authorization_response_iss_parameter_supported: true,
     }
 
     if (ob.registration_endpoint === "") {
@@ -616,6 +628,19 @@ export class Server {
       return
     }
 
+    // Without the method, the challenge is plain, which does not protect the
+    // code: https://www.rfc-editor.org/rfc/rfc7636#section-4.3
+    if (iq.data.code_challenge && iq.data.code_challenge_method !== "S256") {
+      const err = new Error("Code challenge method must be S256")
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return
+    }
+
     // The token is reused so that pages opened in several tabs stay valid.
     let csrf = readCookie(req, this.csrfCookie)
     if (!csrf) {
@@ -628,6 +653,7 @@ export class Server {
       clientId: iq.data.client_id,
       redirectUri: iq.data.redirect_uri,
       state: iq.data.state ?? "",
+      codeChallenge: iq.data.code_challenge ?? "",
       csrf,
     }
 
@@ -690,6 +716,7 @@ export class Server {
         clientId: ib.data.client_id,
         redirectUri: ib.data.redirect_uri,
         state: ib.data.state ?? "",
+        codeChallenge: ib.data.code_challenge ?? "",
         csrf,
         retry: true,
       }
@@ -705,11 +732,16 @@ export class Server {
 
     const st: State = {
       consent: h,
+      client_id: ib.data.client_id,
       redirect_uri: ib.data.redirect_uri,
     }
 
     if (ib.data.state) {
       st.state = ib.data.state
+    }
+
+    if (ib.data.code_challenge) {
+      st.code_challenge = ib.data.code_challenge
     }
 
     const se = this.stateTokens.encode(st)
@@ -828,8 +860,19 @@ export class Server {
 
     res.clearCookie(cn, this.cookieOptions)
 
-    const oq: AuthorizeResponse = {
+    const co: Code = {
       code: iq.data.code,
+      client_id: sd.v.client_id,
+      redirect_uri: sd.v.redirect_uri,
+    }
+
+    if (sd.v.code_challenge) {
+      co.code_challenge = sd.v.code_challenge
+    }
+
+    const oq: AuthorizeResponse = {
+      code: this.codes.encode(co),
+      iss: this.issuer,
     }
 
     if (sd.v.state) {
@@ -975,11 +1018,11 @@ export class Server {
 
     let tt: string | undefined
 
-    const tu = this.authTokens.decode(ib.data.token)
+    const tu = this.authTokens.unwrap(ib.data.token)
     if (tu.err) {
       tt = ib.data.token
     } else {
-      tt = tu.v[0]
+      tt = tu.v
     }
 
     const ro: ClientRevokeRequest = {
@@ -1039,24 +1082,45 @@ export class Server {
     let to: ClientTokenRequest | undefined
 
     switch (ib.data.grant_type) {
-    case "authorization_code":
+    case "authorization_code": {
+      const ce: CodeExchange = {
+        clientId: req[authKey].clientId,
+        clientAuthenticated: req[authKey].authenticated,
+        redirectUri: ib.data.redirect_uri,
+        codeVerifier: ib.data.code_verifier,
+      }
+
+      const c = this.codes.exchange(ib.data.code, ce)
+      if (c.err) {
+        invalidGrant(res, new Error("Exchanging code", {cause: c.err}))
+        return
+      }
+
       to = {
         client_id: req[authKey].clientId,
         client_secret: req[authKey].clientSecret,
         grant_type: ib.data.grant_type,
-        code: ib.data.code,
+        code: c.v,
         redirect_uri: this.callbackUrl,
       }
       break
+    }
 
-    case "refresh_token":
+    case "refresh_token": {
+      const rt = this.authTokens.decodeRefresh(ib.data.refresh_token)
+      if (rt.err) {
+        invalidGrant(res, new Error("Decoding refresh token", {cause: rt.err}))
+        return
+      }
+
       to = {
         client_id: req[authKey].clientId,
         client_secret: req[authKey].clientSecret,
         grant_type: ib.data.grant_type,
-        refresh_token: ib.data.refresh_token,
+        refresh_token: rt.v,
       }
       break
+    }
     }
 
     const ct = await this.client.token(to)
@@ -1090,7 +1154,7 @@ export class Server {
     }
 
     if (td.refresh_token) {
-      ob.refresh_token = td.refresh_token
+      ob.refresh_token = this.authTokens.encodeRefresh(td.refresh_token)
     }
 
     if (td.expires_in && tp.exp) {
@@ -1132,6 +1196,15 @@ export class Server {
 
     return true
   }
+}
+
+function invalidGrant(res: express.Response, err: Error): void {
+  const er: ErrorResponse = {
+    error: "invalid_grant",
+    error_description: errors.format(err),
+  }
+  res.status(400)
+  res.json(er)
 }
 
 function randomToken(): string {
@@ -1209,6 +1282,7 @@ const authKey = Symbol("auth")
 type Auth = {
   clientId: string
   clientSecret: string
+  authenticated: boolean
 }
 
 type AuthOptions = {
@@ -1258,6 +1332,7 @@ function auth(o: AuthOptions): express.Handler {
       req[authKey] = {
         clientId: h.v.client_id,
         clientSecret: h.v.client_secret,
+        authenticated: true,
       }
       next()
       return
@@ -1292,6 +1367,7 @@ function auth(o: AuthOptions): express.Handler {
         req[authKey] = {
           clientId: o.clientId,
           clientSecret: o.clientSecret,
+          authenticated: false,
         }
         next()
         return
@@ -1300,6 +1376,7 @@ function auth(o: AuthOptions): express.Handler {
       req[authKey] = {
         clientId: b.data.client_id,
         clientSecret: b.data.client_secret,
+        authenticated: true,
       }
       next()
       return
@@ -1320,6 +1397,7 @@ function auth(o: AuthOptions): express.Handler {
     req[authKey] = {
       clientId: b.data.client_id,
       clientSecret: b.data.client_secret,
+      authenticated: true,
     }
     next()
   }

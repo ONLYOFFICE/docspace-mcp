@@ -71,6 +71,11 @@ The page appears each time a client connects, but not when it refreshes its
 token. Sign-in has to be completed in the browser where access was allowed, with
 cookies enabled.
 
+## PKCE
+
+MCP clients that connect without a client secret must use PKCE with the `S256`
+method. Clients that send a client secret may omit it.
+
 ## Other authentication methods
 
 Aside from authenticating with OAuth, the ONLYOFFICE Apps MCP server also allows you to authenticate with:

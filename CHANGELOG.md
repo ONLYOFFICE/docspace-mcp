@@ -82,6 +82,9 @@ Changelog] format and adhering to [Semantic Versioning].
   other clients with `invalid_grant`. Before, a refresh token was accepted with
   any client ID. Refresh tokens issued before this version are not bound until
   they are refreshed ([ceadba7]).
+- Reject the revocation of OAuth tokens issued to another client with
+  `invalid_grant`. Before, a client could revoke any token it knew. Tokens issued
+  before this version can still be revoked by any client ([65f959a]).
 - Hide the `code` and `state` query parameters in the request log. Before, the log
   contained the ONLYOFFICE Apps authorization codes, and anyone with access to it
   could use a code that was not exchanged yet to obtain the tokens of the user
@@ -667,6 +670,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[65f959a]: https://github.com/onlyoffice/docspace-mcp/commit/65f959af74f410e44d5ce031aceccc2f658ac17e/
 [ceadba7]: https://github.com/onlyoffice/docspace-mcp/commit/ceadba7dce84f6863c6522c992dbd9b868cbfbd4/
 [fa176af]: https://github.com/onlyoffice/docspace-mcp/commit/fa176af3593d6ca6f2a8c0fd64cc9d7047b1155d/
 [486b273]: https://github.com/onlyoffice/docspace-mcp/commit/486b2731d0ddf4b6580c393ab5eddd2bb064410a/

@@ -72,6 +72,11 @@ The page appears each time a client connects, but not when it refreshes its
 token. Sign-in has to be completed in the browser where access was allowed, with
 cookies enabled.
 
+If you deny access here or in ONLYOFFICE Apps, a registered client on your
+computer is notified automatically. For other registered clients, the page offers
+a link back to the application, because anyone can register an address. Clients
+whose redirect URIs are not checked are not notified.
+
 ## Redirect URIs
 
 The client ID issued at registration contains the encrypted redirect URIs of the

@@ -12,8 +12,8 @@ import type {AuthTokenPayload} from "./auth.ts"
 import {InvalidAuthTokenError} from "./auth.ts"
 import type {ClientResponse, ClientRevokeRequest, ClientTokenRequest} from "./client.ts"
 import type {Code, CodeExchange} from "./code.ts"
-import type {ConsentPageOptions} from "./consent.ts"
-import {consentPage, consentPageHeaders, deniedPage} from "./consent.ts"
+import type {ConsentPageOptions, RefusalPageOptions} from "./consent.ts"
+import {consentPage, consentPageHeaders, isLocalRedirectUri, refusalPage} from "./consent.ts"
 import {proxyError} from "./internal.ts"
 import {InvalidClientIdError, isRegistered, matchRedirectUri} from "./registration.ts"
 import {checkRedirectUri, checkResource, resourceIdentifier} from "./resource.ts"
@@ -30,6 +30,7 @@ import type {
   TokenResponse,
 } from "./shared.ts"
 import {
+  AuthorizeErrorResponseSchema,
   AuthorizeRequestSchema,
   AuthorizeResponseSchema,
   ClientCredentialsSchema,
@@ -713,13 +714,19 @@ export class Server {
       return
     }
 
+    const csrf = readCookie(req, this.csrfCookie)
+
     if (ib.data.decision === "deny") {
-      res.set(consentPageHeaders)
-      res.send(deniedPage())
+      // Without the check, other sites could use this server to redirect users.
+      if (!csrf || csrf !== ib.data.csrf) {
+        res.set(consentPageHeaders)
+        res.send(refusalPage({denied: true}))
+        return
+      }
+      this.refuse(res, ib.data, "access_denied")
       return
     }
 
-    const csrf = readCookie(req, this.csrfCookie)
     if (!csrf) {
       const err = new Error("Consent form does not belong to this browser, start connecting again")
       const er: ErrorResponse = {
@@ -811,9 +818,32 @@ export class Server {
    * {@link https://www.rfc-editor.org/rfc/rfc6749#section-3.1.2 | RFC 6749 Reference}
    */
   private handleCallback(req: express.Request, res: express.Response): void {
-    const iq = AuthorizeResponseSchema.safeParse(req.query)
-    if (!iq.success) {
-      const err = new Error("Parsing query", {cause: iq.error})
+    let code = ""
+    let error = ""
+    let state: string | undefined
+
+    const ie = AuthorizeErrorResponseSchema.safeParse(req.query)
+    if (ie.success) {
+      error = ie.data.error || "server_error"
+      state = ie.data.state
+    } else {
+      const iq = AuthorizeResponseSchema.safeParse(req.query)
+      if (!iq.success) {
+        const err = new Error("Parsing query", {cause: iq.error})
+        const er: ErrorResponse = {
+          error: "invalid_request",
+          error_description: errors.format(err),
+        }
+        res.status(400)
+        res.json(er)
+        return
+      }
+      code = iq.data.code
+      state = iq.data.state
+    }
+
+    if (!state) {
+      const err = new Error("No state")
       const er: ErrorResponse = {
         error: "invalid_request",
         error_description: errors.format(err),
@@ -823,18 +853,7 @@ export class Server {
       return
     }
 
-    if (!iq.data.state) {
-      const err = new Error("No state", {cause: iq.error})
-      const er: ErrorResponse = {
-        error: "invalid_request",
-        error_description: errors.format(err),
-      }
-      res.status(400)
-      res.json(er)
-      return
-    }
-
-    const sd = this.stateTokens.verify(iq.data.state)
+    const sd = this.stateTokens.verify(state)
     if (sd.err) {
       const err = new Error("Verifying token", {cause: sd.err})
 
@@ -889,8 +908,13 @@ export class Server {
 
     res.clearCookie(cn, this.cookieOptions)
 
+    if (error) {
+      this.refuse(res, sd.v, error)
+      return
+    }
+
     const co: Code = {
-      code: iq.data.code,
+      code,
       client_id: sd.v.client_id,
       redirect_uri: sd.v.redirect_uri,
     }
@@ -1223,6 +1247,46 @@ export class Server {
   }
 
   /**
+   * Anyone can register a redirect URI, so only an application on this computer
+   * gets the error automatically. For other addresses the user decides:
+   * {@link https://www.rfc-editor.org/rfc/rfc9700#section-4.11.2 | RFC 9700 Reference}
+   */
+  private refuse(res: express.Response, o: RefusedRequest, error: string): void {
+    const po: RefusalPageOptions = {
+      denied: error === "access_denied",
+    }
+
+    if (this.isRegisteredRedirectUri(o.client_id, o.redirect_uri)) {
+      const u = new URL(o.redirect_uri)
+
+      u.searchParams.set("error", error)
+      u.searchParams.set("iss", this.issuer)
+      if (o.state) {
+        u.searchParams.set("state", o.state)
+      }
+
+      if (isLocalRedirectUri(u)) {
+        res.redirect(303, u.href)
+        return
+      }
+
+      po.redirectUri = o.redirect_uri
+      po.returnUrl = u.href
+    }
+
+    res.set(consentPageHeaders)
+    res.send(refusalPage(po))
+  }
+
+  private isRegisteredRedirectUri(clientId: string, redirectUri: string): boolean {
+    if (!this.clientId || !isRegistered(clientId)) {
+      return false
+    }
+    const v = this.registrations.verify(clientId)
+    return v.err === undefined && v.v.some((u) => matchRedirectUri(redirectUri, u))
+  }
+
+  /**
    * The redirect URIs of the shared client ID and of the OAuth applications of
    * users are unknown, so only the consent page protects them.
    */
@@ -1288,6 +1352,12 @@ export class Server {
 
     return true
   }
+}
+
+type RefusedRequest = {
+  client_id: string
+  redirect_uri: string
+  state?: string | undefined
 }
 
 function invalidGrant(res: express.Response, err: Error): void {

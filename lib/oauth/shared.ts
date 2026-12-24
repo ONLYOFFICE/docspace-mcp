@@ -189,6 +189,14 @@ export const AuthorizeResponseSchema = z.object({
 })
 
 /**
+ * {@link https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1 | RFC 6749 Reference}
+ */
+export const AuthorizeErrorResponseSchema = z.object({
+  error: z.string(),
+  state: z.string().optional(),
+})
+
+/**
  * {@link https://www.rfc-editor.org/rfc/rfc7662#section-2.2 | RFC 7662 Reference}
  */
 export const IntrospectResponseSchema = z.object({

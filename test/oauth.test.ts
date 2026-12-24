@@ -265,6 +265,15 @@ async function requestClientId(a: net.AddressInfo, redirects: string[]): Promise
   return b.client_id
 }
 
+async function requestError(a: net.AddressInfo, state: string, cookie: string, error: string): Promise<Response> {
+  const u = endpoint(a, "/oauth/callback")
+
+  u.searchParams.set("error", error)
+  u.searchParams.set("state", state)
+
+  return await fetch(u, {headers: {Cookie: cookie}, redirect: "manual"})
+}
+
 type CodeOptions = {
   query?: Record<string, string>
   code?: string
@@ -4562,6 +4571,119 @@ void test.suite("oauth server", async() => {
       f.fields.redirect_uri = "https://attacker.example/cb"
 
       await checkError(await submitConsent(a, f, "allow"), "invalid_request")
+    })
+
+    const refusals: {name: string, refuse: (a: net.AddressInfo, q: URLSearchParams) => Promise<Response>}[] = [
+      {
+        name: "on the consent page",
+        refuse: async(a, q) => {
+          return await submitConsent(a, await requestConsentForm(a, q), "deny")
+        },
+      },
+      {
+        name: "in upstream",
+        refuse: async(a, q) => {
+          const p = await approve(a, q)
+          return await requestError(a, p.state, p.cookie, "access_denied")
+        },
+      },
+    ]
+
+    for (const {name, refuse} of refusals) {
+      void test.suite(`refusal ${name}`, () => {
+        void test("returns the error to an application on this computer", async(t) => {
+          const a = await setup(t, env)
+          const id = await requestClientId(a, ["http://127.0.0.1/cb?a=1"])
+
+          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1:5000/cb?a=1", state: "sss"}))
+          assert.equal(res.status, 303)
+
+          const l = parseFetchLocation(res)
+          assert.ok(l.err === undefined)
+          assert.equal(l.v.origin + l.v.pathname, "http://127.0.0.1:5000/cb")
+          assert.deepEqual(Object.fromEntries(l.v.searchParams), {
+            a: "1",
+            error: "access_denied",
+            iss: endpoint(a, "/").origin,
+            state: "sss",
+          })
+        })
+
+        void test("asks the user before returning to other addresses", async(t) => {
+          const a = await setup(t, env)
+          const redirects = [redirect, "cursor://auth/callback", "microsoft-edge:https://attacker.example/"]
+          const id = await requestClientId(a, redirects)
+
+          for (const uri of redirects) {
+            const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri}))
+            assert.equal(res.status, 200)
+            assert.equal(res.headers.get("Location"), null)
+
+            const b = await res.text()
+            assert.ok(b.includes("Access denied"))
+
+            const h = /<a href="([^"]*)">/.exec(b)
+            assert.ok(h)
+            assert.ok(h[1].startsWith(`${uri}?error=access_denied&#38;iss=`), h[1])
+          }
+        })
+
+        void test("does not return to unregistered addresses", async(t) => {
+          const a = await setup(t, env)
+
+          for (const id of ["xxx", "other"]) {
+            const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1:5000/cb"}))
+            assert.equal(res.status, 200)
+            assert.equal(res.headers.get("Location"), null)
+
+            const b = await res.text()
+            assert.ok(b.includes("Access denied"))
+            assert.ok(!b.includes("<a "))
+          }
+        })
+      })
+    }
+
+    void test("does not return to the client after a refusal submitted from another site", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb"])
+      const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+
+      const ta: ConsentForm[] = [
+        {...f, cookie: ""},
+        {...f, fields: {...f.fields, csrf: "bad"}},
+      ]
+
+      for (const tt of ta) {
+        const res = await submitConsent(a, tt, "deny")
+        assert.equal(res.status, 200)
+        assert.equal(res.headers.get("Location"), null)
+        assert.ok(!(await res.text()).includes("<a "))
+      }
+    })
+
+    void test("does not return an upstream error to the client in another browser", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb"])
+      const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+
+      await checkError(await requestError(a, p.state, "", "access_denied"), "invalid_request", 403)
+      await checkError(await requestError(a, "bad", p.cookie, "access_denied"), "invalid_request")
+    })
+
+    void test("returns other upstream errors to the client", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb", redirect])
+
+      let p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+      let res = await requestError(a, p.state, p.cookie, "invalid_scope")
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.searchParams.get("error"), "invalid_scope")
+
+      p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect}))
+      res = await requestError(a, p.state, p.cookie, "invalid_scope")
+      assert.ok((await res.text()).includes("Sign-in failed"))
     })
 
     void test("sends the shared client ID to upstream", async(t) => {

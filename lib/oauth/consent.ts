@@ -16,24 +16,49 @@ export type ConsentPageOptions = {
   retry?: boolean
 }
 
-export function consentPage(o: ConsentPageOptions): string {
-  const u = new URL(o.redirectUri)
-  const web = u.protocol === "http:" || u.protocol === "https:"
-  // Other schemes are not marked as local because some of them open websites,
-  // for example microsoft-edge:https://example.com.
-  const local = web && isLoopback(u.hostname)
+export type RefusalPageOptions = {
+  denied: boolean
+  redirectUri?: string
+  returnUrl?: string
+}
 
+export function isLocalRedirectUri(u: URL): boolean {
+  // Other schemes are not treated as local because some of them open websites,
+  // for example microsoft-edge:https://example.com.
+  return isWeb(u) && isLoopback(u.hostname)
+}
+
+function isWeb(u: URL): boolean {
+  return u.protocol === "http:" || u.protocol === "https:"
+}
+
+function addressTile(u: URL): string {
   let name = u.host
-  if (!web) {
+  if (!isWeb(u)) {
     name = `${u.protocol}//`
   }
 
   let icon = siteIcon
   let note = ""
-  let warning = "Continue only if you started this connection yourself and trust this address."
-  if (local) {
+  if (isLocalRedirectUri(u)) {
     icon = appIcon
     note = "<p>An application on this computer</p>\n"
+  }
+
+  return `<section class="tile">
+${icon}
+<div>
+<p class="name">${escapeHtml(name)}</p>
+${note}<p class="uri">${escapeHtml(u.href)}</p>
+</div>
+</section>`
+}
+
+export function consentPage(o: ConsentPageOptions): string {
+  const u = new URL(o.redirectUri)
+
+  let warning = "Continue only if you started this connection yourself and trust this address."
+  if (isLocalRedirectUri(u)) {
     warning = "Continue only if you have just started connecting from an application on this computer."
   }
 
@@ -43,13 +68,7 @@ export function consentPage(o: ConsentPageOptions): string {
   }
 
   return page("Allow access to ONLYOFFICE Apps", `<h1>An application would like to access <strong>your ONLYOFFICE Apps account</strong> through the MCP server</h1>
-<section class="tile">
-${icon}
-<div>
-<p class="name">${escapeHtml(name)}</p>
-${note}<p class="uri">${escapeHtml(u.href)}</p>
-</div>
-</section>
+${addressTile(u)}
 <div class="text">
 ${retry}<p>The application will act on your behalf with all the permissions of this connection, including access to your files and rooms.</p>
 <p><strong>${warning}</strong></p>
@@ -66,11 +85,25 @@ ${retry}<p>The application will act on your behalf with all the permissions of t
 <p>Next, you may be asked to sign in to ONLYOFFICE Apps and confirm access there.</p>`)
 }
 
-export function deniedPage(): string {
-  return page("Access denied", `<h1><strong>Access denied</strong></h1>
+export function refusalPage(o: RefusalPageOptions): string {
+  let title = "Sign-in failed"
+  if (o.denied) {
+    title = "Access denied"
+  }
+
+  let back = ""
+  if (o.redirectUri && o.returnUrl) {
+    back = `
+${addressTile(new URL(o.redirectUri))}
+<div class="text">
+<p><a href="${escapeHtml(o.returnUrl)}">Return to the application</a> only if you trust this address.</p>
+</div>`
+  }
+
+  return page(title, `<h1><strong>${title}</strong></h1>
 <div class="text">
 <p>The application did not get access to your ONLYOFFICE Apps account. You can close this page.</p>
-</div>`)
+</div>${back}`)
 }
 
 function page(title: string, content: string): string {
@@ -117,6 +150,7 @@ p{margin:0}
 .uri{color:var(--muted);font-size:12px;line-height:16px;overflow-wrap:anywhere}
 .text{margin-top:24px}
 .text p+p{margin-top:12px}
+a{color:inherit}
 form{display:flex;gap:8px;margin:32px 0 16px}
 button{flex:1;height:40px;padding:0 28px;border:1px solid var(--line);border-radius:3px;background:var(--bg);color:var(--text);font:600 14px/16px "Open Sans",-apple-system,"Segoe UI",sans-serif;cursor:pointer}
 button:hover{border-color:var(--hover)}

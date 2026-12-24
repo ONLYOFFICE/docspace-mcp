@@ -47,7 +47,7 @@ export type HandlerClient = {
 
 export type HandlerAuthTokens = {
   verify(t: string): r.Result<[string, AuthTokenPayload], Error>
-  encode(t: string): r.Result<[string, AuthTokenPayload], Error>
+  encode(t: string, clientId: string): r.Result<[string, AuthTokenPayload], Error>
 }
 
 /**

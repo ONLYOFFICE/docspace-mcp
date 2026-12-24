@@ -9,7 +9,7 @@ import * as errors from "../util/errors.ts"
 import * as utilExpress from "../util/express.ts"
 import * as r from "../util/result.ts"
 import type {AuthTokenPayload} from "./auth.ts"
-import {InvalidAuthTokenError} from "./auth.ts"
+import {InvalidAuthTokenError, TokenClientMismatchError} from "./auth.ts"
 import type {ClientResponse, ClientRevokeRequest, ClientTokenRequest} from "./client.ts"
 import type {Code, CodeExchange} from "./code.ts"
 import type {ConsentPageOptions, RefusalPageOptions} from "./consent.ts"
@@ -90,8 +90,8 @@ export type ServerClient = {
 
 export type ServerAuthTokens = {
   verify(t: string): r.Result<[string, AuthTokenPayload], Error>
-  unwrap(t: string): r.Result<string, Error>
-  encode(t: string): r.Result<[string, AuthTokenPayload], Error>
+  unwrap(t: string, clientId: string): r.Result<string, Error>
+  encode(t: string, clientId: string): r.Result<[string, AuthTokenPayload], Error>
   encodeRefresh(t: string, clientId: string): string
   decodeRefresh(t: string, clientId: string): r.Result<string, Error>
 }
@@ -1095,7 +1095,12 @@ export class Server {
 
     let tt: string | undefined
 
-    const tu = this.authTokens.unwrap(ib.data.token)
+    const tu = this.authTokens.unwrap(ib.data.token, req[authKey].presentedId)
+    if (tu.err && errors.as(tu.err, TokenClientMismatchError)) {
+      invalidGrant(res, new Error("Unwrapping token", {cause: tu.err}))
+      return
+    }
+
     if (tu.err) {
       tt = ib.data.token
     } else {
@@ -1211,7 +1216,7 @@ export class Server {
 
     const [td] = ct.v
 
-    const tw = this.authTokens.encode(td.access_token)
+    const tw = this.authTokens.encode(td.access_token, req[authKey].presentedId)
     if (tw.err) {
       const err = new Error("Encoding token", {cause: tw.err})
       const er: ErrorResponse = {

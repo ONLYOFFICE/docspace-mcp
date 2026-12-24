@@ -12,7 +12,7 @@ Changelog] format and adhering to [Semantic Versioning].
   `wss` scheme, or uses HTTP with a host other than a loopback address. The MCP
   specification requires redirect URIs to use HTTPS or a loopback address. The
   OAuth callback endpoint applies the same check before redirecting to the
-  client ([0257f13], [8231c22]).
+  client ([0257f13], [8231c22], [ca7747f]).
 - Reject OAuth access tokens that were issued before this version, because they
   have no audience. Clients have to refresh the token or sign in again
   ([0257f13]).
@@ -609,6 +609,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[ca7747f]: https://github.com/onlyoffice/docspace-mcp/commit/ca7747f9475685f4e7660cf5b2286c3f5d0525d9/
 [8231c22]: https://github.com/onlyoffice/docspace-mcp/commit/8231c224172321709c7863fd637ae43c1d447b65/
 [4846e85]: https://github.com/onlyoffice/docspace-mcp/commit/4846e85e640f9fae143be7b3467e41a5e9fd410c/
 [0257f13]: https://github.com/onlyoffice/docspace-mcp/commit/0257f13f9e9202ef4c23129d9f5237f68afe6036/

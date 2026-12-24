@@ -3344,44 +3344,6 @@ void test.suite("oauth server", async() => {
         assert.deepEqual(ab.v, eb)
       })
 
-      void test("returns error when token is invalid", async(t) => {
-        const a = await setup(t, {})
-
-        const u = r.safeNew(URL, "/oauth/introspect", `http://[${a.address}]:${a.port}/`)
-        assert.ok(u.err === undefined)
-
-        const f = new URLSearchParams()
-
-        f.set("token", "zzz")
-
-        const i: RequestInit = {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: f.toString(),
-        }
-
-        const fetch = withAuth(globalThis.fetch)
-
-        const res = await r.safeAsync(fetch, u.v, i)
-        assert.ok(res.err === undefined)
-
-        assert.ok(res.v.status === 400)
-
-        const ab = await readFetchJson(res.v)
-        assert.ok(ab.err === undefined)
-
-        const eb: object = {
-          error: "invalid_token",
-          error_description: "Verifying token\n" +
-            "\tVerifying token\n" +
-            "\t\tjwt malformed",
-        }
-
-        assert.deepEqual(ab.v, eb)
-      })
-
       void test("returns error when upstream is unreachable", async(t) => {
         const e: object = {
           DOCSPACE_OAUTH_BASE_URL: "http://localhost:8020/",
@@ -3617,6 +3579,52 @@ void test.suite("oauth server", async() => {
         }
 
         await Promise.race([hp, tf()])
+      })
+
+      void test("returns inactive status for invalid tokens", async(t) => {
+        const e: object = {
+          DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM: "HS256",
+          DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "secret",
+          DOCSPACE_SERVER_BASE_URL: wu,
+        }
+
+        const a = await setup(t, e)
+
+        const now = Math.floor(Date.now() / 1000)
+
+        const p: object = {
+          exp: now + 3600,
+          nbf: now,
+          iat: now,
+          hdr: {alg: "HS256", typ: "JWT"},
+          pld: {},
+          sgn: "xxx",
+        }
+
+        const ta: [string, string][] = [
+          ["malformed", "zzz"],
+          ["no audience", jwt.sign(p, "secret")],
+          ["foreign audience", jwt.sign({...p, aud: "https://other.example"}, "secret")],
+          ["invalid signature", jwt.sign({...p, aud: new URL(wu).origin}, "other")],
+        ]
+
+        for (const [n, v] of ta) {
+          const i: RequestInit = {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({token: v}).toString(),
+          }
+
+          const u = new URL("/oauth/introspect", `http://[${a.address}]:${a.port}/`)
+          const res = await withAuth(globalThis.fetch)(u, i)
+          assert.equal(res.status, 200, n)
+
+          const b = await readFetchJson(res)
+          assert.ok(b.err === undefined)
+          assert.deepEqual(b.v, {active: false}, n)
+        }
       })
 
       void test("returns active from upstream", async(t) => {

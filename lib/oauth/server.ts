@@ -4,7 +4,6 @@
  */
 
 import express from "express"
-import jwt from "jsonwebtoken"
 import * as errors from "../util/errors.ts"
 import * as utilExpress from "../util/express.ts"
 import * as r from "../util/result.ts"
@@ -698,10 +697,7 @@ export class Server {
 
     const tu = this.authTokens.verify(ib.data.token)
     if (tu.err) {
-      if (
-        errors.as(tu.err, jwt.NotBeforeError) ||
-        errors.as(tu.err, jwt.TokenExpiredError)
-      ) {
+      if (errors.as(tu.err, InvalidAuthTokenError)) {
         const ob: IntrospectResponse = {
           active: false,
         }
@@ -711,24 +707,11 @@ export class Server {
       }
 
       const err = new Error("Verifying token", {cause: tu.err})
-
-      let code: number | undefined
-      let error: string | undefined
-
-      if (errors.as(tu.err, InvalidAuthTokenError)) {
-        code = 400
-        error = "invalid_token"
-      } else {
-        code = 500
-        error = "server_error"
-      }
-
       const er: ErrorResponse = {
-        error,
+        error: "server_error",
         error_description: errors.format(err),
       }
-
-      res.status(code)
+      res.status(500)
       res.json(er)
       return
     }

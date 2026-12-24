@@ -15,6 +15,12 @@ Changelog] format and adhering to [Semantic Versioning].
   have no audience. Clients have to refresh the token or sign in again
   ([0257f13]).
 
+### Fixed
+
+- Fix returning error instead of inactive status from the OAuth introspect
+  endpoint when the token is invalid, including tokens issued before this
+  version.
+
 ### Security
 
 - Check the `resource` parameter ([RFC 8707]) of OAuth authorization and token

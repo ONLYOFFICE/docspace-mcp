@@ -25,7 +25,7 @@ export function logger(l: Logger): express.Handler {
   return (req, res, next) => {
     const o: Payload = {
       method: req.method,
-      url: maskSessionId(req.url),
+      url: maskSecrets(req.url),
     }
 
     l.info(incoming, o)
@@ -53,7 +53,9 @@ export function logger(l: Logger): express.Handler {
   }
 }
 
-// The SSE transport passes the session ID in the URL of the messages endpoint.
-function maskSessionId(u: string): string {
-  return u.replaceAll(/([?&]sessionId=)[^&]*/g, "$1***")
+// The SSE transport passes the session ID in the URL of the messages endpoint,
+// and the OAuth callback receives the ONLYOFFICE Apps code, which can be used in
+// the sign-in of another person until it is exchanged.
+function maskSecrets(u: string): string {
+  return u.replaceAll(/([?&](?:sessionId|code|state)=)[^&]*/g, "$1***")
 }

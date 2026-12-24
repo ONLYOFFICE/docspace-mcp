@@ -12,6 +12,7 @@ export type ConsentPageOptions = {
   redirectUri: string
   state: string
   csrf: string
+  retry?: boolean
 }
 
 export function consentPage(o: ConsentPageOptions): string {
@@ -35,6 +36,11 @@ export function consentPage(o: ConsentPageOptions): string {
     warning = "Continue only if you have just started connecting from an application on this computer."
   }
 
+  let retry = ""
+  if (o.retry) {
+    retry = "<p>This page was out of date, so your choice was not applied. Please choose again.</p>\n"
+  }
+
   return page("Allow access to ONLYOFFICE Apps", `<h1>An application would like to access <strong>your ONLYOFFICE Apps account</strong> through the MCP server</h1>
 <section class="tile">
 ${icon}
@@ -44,7 +50,7 @@ ${note}<p class="uri">${escapeHtml(u.href)}</p>
 </div>
 </section>
 <div class="text">
-<p>The application will act on your behalf with all the permissions of this connection, including access to your files and rooms.</p>
+${retry}<p>The application will act on your behalf with all the permissions of this connection, including access to your files and rooms.</p>
 <p><strong>${warning}</strong></p>
 </div>
 <form method="post" action="${escapeHtml(o.action)}">

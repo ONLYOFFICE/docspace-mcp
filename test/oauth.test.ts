@@ -175,7 +175,7 @@ type ConsentForm = {
   fields: Record<string, string>
 }
 
-async function requestConsentForm(a: net.AddressInfo, q: URLSearchParams): Promise<ConsentForm> {
+async function requestConsentForm(a: net.AddressInfo, q: URLSearchParams, cookie = ""): Promise<ConsentForm> {
   const u = endpoint(a, "/oauth/authorize")
 
   u.searchParams.set("response_type", "code")
@@ -186,11 +186,11 @@ async function requestConsentForm(a: net.AddressInfo, q: URLSearchParams): Promi
     u.searchParams.set(k, v)
   }
 
-  const res = await fetch(u, {redirect: "manual"})
+  const res = await fetch(u, {headers: {Cookie: cookie}, redirect: "manual"})
   assert.equal(res.status, 200)
 
   return {
-    cookie: readCookies(res),
+    cookie: readCookies(res) || cookie,
     fields: readFields(await res.text()),
   }
 }
@@ -3222,11 +3222,49 @@ void test.suite("oauth server", async() => {
       const attacker = await requestConsentForm(a, new URLSearchParams())
       const victim = await requestConsentForm(a, new URLSearchParams())
 
-      for (const cookie of ["", victim.cookie]) {
-        const res = await submitConsent(a, {cookie, fields: attacker.fields}, "allow")
-        assert.deepEqual(res.headers.getSetCookie(), [])
-        await checkError(res, "invalid_request", 403)
-      }
+      let res = await submitConsent(a, {cookie: "", fields: attacker.fields}, "allow")
+      assert.deepEqual(res.headers.getSetCookie(), [])
+      await checkError(res, "invalid_request", 403)
+
+      res = await submitConsent(a, {cookie: victim.cookie, fields: attacker.fields}, "allow")
+      assert.equal(res.status, 403)
+      assert.equal(res.headers.get("Location"), null)
+      assert.deepEqual(res.headers.getSetCookie(), [])
+    })
+
+    void test("asks again when another page has replaced the CSRF token", async(t) => {
+      const a = await setup(t, {})
+
+      const q = new URLSearchParams()
+      q.set("redirect_uri", "https://client.example/callback")
+      q.set("state", "sss")
+
+      const first = await requestConsentForm(a, q)
+      const second = await requestConsentForm(a, new URLSearchParams())
+      assert.notEqual(first.fields.csrf, second.fields.csrf)
+
+      let res = await submitConsent(a, {cookie: second.cookie, fields: first.fields}, "allow")
+      assert.equal(res.status, 403)
+      assert.equal(res.headers.get("X-Frame-Options"), "DENY")
+
+      const b = await res.text()
+      assert.ok(b.includes("Please choose again"))
+
+      const fields = readFields(b)
+      assert.deepEqual(fields, {...first.fields, csrf: second.fields.csrf})
+
+      res = await submitConsent(a, {cookie: second.cookie, fields}, "allow")
+      assert.equal(res.status, 303)
+    })
+
+    void test("accepts a refusal when another page has replaced the CSRF token", async(t) => {
+      const a = await setup(t, {})
+      const first = await requestConsentForm(a, new URLSearchParams())
+      const second = await requestConsentForm(a, new URLSearchParams())
+
+      const res = await submitConsent(a, {cookie: second.cookie, fields: first.fields}, "deny")
+      assert.equal(res.status, 200)
+      assert.ok((await res.text()).includes("Access denied"))
     })
 
     void test("rejects an unsafe redirect URI", async(t) => {
@@ -3268,8 +3306,9 @@ void test.suite("oauth server", async() => {
           res = await submitConsent(a, f, "allow")
           const [c, ...rest] = res.headers.getSetCookie()
           assert.deepEqual(rest, [])
-          assert.ok(c.startsWith(`${prefix}docspace-mcp-consent=`))
-          assert.ok(c.endsWith(attributes))
+          assert.ok(c.startsWith(`${prefix}docspace-mcp-consent-`))
+          assert.ok(c.includes("; Max-Age=3600; "))
+          assert.ok(c.replace(/ Max-Age=3600;| Expires=[^;]*;/g, "").endsWith(attributes))
         })
       }
     })
@@ -3555,8 +3594,53 @@ void test.suite("oauth server", async() => {
         const res = await requestCallback(a, state, cookie)
         assert.equal(res.status, 302)
         assert.deepEqual(res.headers.getSetCookie(), [
-          "docspace-mcp-consent=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax",
+          `${cookie.split("=", 1)[0]}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`,
         ])
+      })
+
+      void test("completes parallel sign-ins in any order", async(t) => {
+        const a = await setup(t, {})
+
+        for (const reverse of [false, true]) {
+          const jar = new Map<string, string>()
+          const header = (): string => [...jar].map(([k, v]) => `${k}=${v}`).join("; ")
+          const store = (res: Response): void => {
+            for (const c of res.headers.getSetCookie()) {
+              const [k, v] = c.split(";", 1)[0].split("=", 2)
+              if (v) {
+                jar.set(k, v)
+              } else {
+                jar.delete(k)
+              }
+            }
+          }
+
+          const states: string[] = []
+          for (let i = 0; i < 2; i += 1) {
+            const f = await requestConsentForm(a, new URLSearchParams(), header())
+            const res = await submitConsent(a, f, "allow")
+            assert.equal(res.status, 303)
+            store(res)
+
+            const l = parseFetchLocation(res)
+            assert.ok(l.err === undefined)
+            const s = l.v.searchParams.get("state")
+            assert.ok(s)
+            states.push(s)
+          }
+
+          if (reverse) {
+            states.reverse()
+          }
+
+          for (const s of states) {
+            const res = await requestCallback(a, s, header())
+            assert.equal(res.status, 302)
+            store(res)
+          }
+
+          assert.equal(jar.size, 0)
+        }
       })
     })
   })

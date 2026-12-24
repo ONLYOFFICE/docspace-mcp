@@ -353,6 +353,7 @@ function startHttp(env: config.Env, logger: utilLogger.Logger): r.Result<Start, 
       logger,
       client: c.v,
       authTokens: at,
+      stateTokenTtl: env.oauth.stateToken.ttl,
       stateTokens: st,
     }
 

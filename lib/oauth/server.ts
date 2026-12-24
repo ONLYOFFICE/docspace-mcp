@@ -64,6 +64,7 @@ export type ServerConfig = {
   revokeRateLimitWindow: number
   tokenRateLimitCapacity: number
   tokenRateLimitWindow: number
+  stateTokenTtl: number
   logger: ServerLogger
   client: ServerClient
   authTokens: ServerAuthTokens
@@ -130,6 +131,7 @@ export class Server {
   private tokenUrl: string
 
   private cookieOptions: express.CookieOptions
+  private consentCookieOptions: express.CookieOptions
   private csrfCookie: string
   private consentCookie: string
 
@@ -224,6 +226,10 @@ export class Server {
       path: "/",
       sameSite: "lax",
       secure,
+    }
+    this.consentCookieOptions = {...this.cookieOptions}
+    if (config.stateTokenTtl) {
+      this.consentCookieOptions.maxAge = config.stateTokenTtl
     }
     this.csrfCookie = `${prefix}docspace-mcp-csrf`
     this.consentCookie = `${prefix}docspace-mcp-consent`
@@ -645,18 +651,6 @@ export class Server {
       return
     }
 
-    const csrf = readCookie(req, this.csrfCookie)
-    if (!csrf || csrf !== ib.data.csrf) {
-      const err = new Error("Consent form does not belong to this browser, start connecting again")
-      const er: ErrorResponse = {
-        error: "invalid_request",
-        error_description: errors.format(err),
-      }
-      res.status(403)
-      res.json(er)
-      return
-    }
-
     const cu = checkRedirectUri(ib.data.redirect_uri)
     if (cu.err) {
       const err = new Error("Checking redirect URI", {cause: cu.err})
@@ -675,10 +669,42 @@ export class Server {
       return
     }
 
+    const csrf = readCookie(req, this.csrfCookie)
+    if (!csrf) {
+      const err = new Error("Consent form does not belong to this browser, start connecting again")
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(403)
+      res.json(er)
+      return
+    }
+
+    // Pages opened at the same time on a first visit get different tokens, and
+    // the browser keeps only the last one. The mismatch may also come from
+    // another site, so the user has to decide again.
+    if (csrf !== ib.data.csrf) {
+      const po: ConsentPageOptions = {
+        action: this.consentUrl,
+        clientId: ib.data.client_id,
+        redirectUri: ib.data.redirect_uri,
+        state: ib.data.state ?? "",
+        csrf,
+        retry: true,
+      }
+      res.status(403)
+      res.set(consentPageHeaders)
+      res.send(consentPage(po))
+      return
+    }
+
     const v = randomToken()
 
+    const h = hashToken(v)
+
     const st: State = {
-      consent: hashToken(v),
+      consent: h,
       redirect_uri: ib.data.redirect_uri,
     }
 
@@ -714,7 +740,9 @@ export class Server {
       return
     }
 
-    res.cookie(this.consentCookie, v, this.cookieOptions)
+    // Each sign-in has its own cookie so that parallel ones do not overwrite
+    // each other.
+    res.cookie(`${this.consentCookie}-${h}`, v, this.consentCookieOptions)
     res.redirect(303, ca.v.href)
   }
 
@@ -785,7 +813,8 @@ export class Server {
 
     // Without this check, an attacker could approve the request themselves and
     // send the resulting ONLYOFFICE Apps link to a victim.
-    const v = readCookie(req, this.consentCookie)
+    const cn = `${this.consentCookie}-${sd.v.consent}`
+    const v = readCookie(req, cn)
     if (!v || hashToken(v) !== sd.v.consent) {
       const err = new Error("Authorization was not approved in this browser, start connecting again")
       const er: ErrorResponse = {
@@ -797,7 +826,7 @@ export class Server {
       return
     }
 
-    res.clearCookie(this.consentCookie, this.cookieOptions)
+    res.clearCookie(cn, this.cookieOptions)
 
     const oq: AuthorizeResponse = {
       code: iq.data.code,

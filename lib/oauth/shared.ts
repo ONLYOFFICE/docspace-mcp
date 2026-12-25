@@ -74,6 +74,23 @@ export const PartialClientCredentialsSchema = z.object({
 export const ResourceSchema = z.union([z.string(), z.array(z.string())])
 
 /**
+ * {@link https://www.rfc-editor.org/rfc/rfc7636#section-4.2 | RFC 7636 Reference}
+ */
+export const CodeChallengeSchema = z.string().regex(/^[\w-]{43}$/)
+
+/**
+ * {@link https://www.rfc-editor.org/rfc/rfc7636#section-4.1 | RFC 7636 Reference}
+ */
+export const CodeVerifierSchema = z.string().regex(/^[\w.~-]{43,128}$/)
+
+/**
+ * {@link https://www.rfc-editor.org/rfc/rfc6749#section-3.1 | RFC 6749 Reference}
+ */
+function omittable<T extends z.ZodType>(s: T) {
+  return z.union([z.literal("").transform(() => undefined), s]).optional()
+}
+
+/**
  * {@link https://www.rfc-editor.org/rfc/rfc6749#section-4.1.1 | RFC 6749 Reference}
  */
 export const AuthorizeRequestSchema = z.object({
@@ -83,12 +100,15 @@ export const AuthorizeRequestSchema = z.object({
   scope: z.string().optional(),
   state: z.string().optional(),
   resource: ResourceSchema.optional(),
+  code_challenge: omittable(CodeChallengeSchema),
+  code_challenge_method: z.string().optional(),
 })
 
 export const ConsentRequestSchema = z.object({
   client_id: z.string(),
   redirect_uri: z.string(),
   state: z.string().optional(),
+  code_challenge: omittable(CodeChallengeSchema),
   csrf: z.string(),
   decision: z.enum(["allow", "deny"]),
 })
@@ -114,7 +134,8 @@ export const RevokeRequestSchema = z.object({
 export const AccessTokenRequestSchema = z.object({
   grant_type: z.literal("authorization_code"),
   code: z.string(),
-  redirect_uri: z.string().optional(),
+  redirect_uri: omittable(z.string()),
+  code_verifier: omittable(CodeVerifierSchema),
   resource: ResourceSchema.optional(),
 })
 
@@ -158,6 +179,7 @@ export const ServerMetadataResponseSchema = z.object({
   introspection_endpoint: z.string().optional(),
   introspection_endpoint_auth_methods_supported: z.array(z.string()).optional(),
   code_challenge_methods_supported: z.array(z.string()).optional(),
+  authorization_response_iss_parameter_supported: z.boolean().optional(),
 })
 
 /**
@@ -175,6 +197,7 @@ export const ResourceMetadataResponseSchema = z.object({
 export const AuthorizeResponseSchema = z.object({
   code: z.string(),
   state: z.string().optional(),
+  iss: z.string().optional(),
 })
 
 /**

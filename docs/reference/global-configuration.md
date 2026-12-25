@@ -242,7 +242,7 @@ The following options are used to configure the behavior of the OAuth server.
 
 ### DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM
 
-Algorithm for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`. Set to an empty string to disable token signing.
+Algorithm for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`. Set to an empty string to disable token signing. The ONLYOFFICE Apps token inside is encrypted in any case.
 
 | | |
 |---|---|
@@ -266,7 +266,7 @@ TTL for OAuth access tokens in milliseconds. Set to `0` to disable token expirat
 
 ### DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY
 
-Secret key for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM`. When empty, the key is derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required. To disable token signing, set `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM` to an empty string.
+Secret key for signing OAuth access tokens and for encrypting the ONLYOFFICE Apps tokens and authorization codes given to clients. Tokens are signed with the key itself, and the encryption key is derived from it with HKDF-SHA256. Use a long random value, for example the output of `openssl rand -base64 32`: a weak key can be guessed offline from any issued access token, which also exposes the encrypted ONLYOFFICE Apps tokens. When empty, separate signing and encryption keys are derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required, even when signing is disabled. Changing the key requires all users to sign in again. To disable token signing, set `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM` to an empty string.
 
 | | |
 |---|---|
@@ -407,6 +407,9 @@ clients connect to, and the endpoints must be served at the root of that origin:
 a path prefix is not supported. The server accepts only this origin and its
 `/mcp` and `/sse` endpoints as a resource, and rejects authorization and token
 requests for any other resource with the `invalid_target` error.
+
+The tokens given to clients are bound to this origin, so changing it requires
+all users to sign in again.
 
 | | |
 |---|---|

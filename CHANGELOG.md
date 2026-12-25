@@ -16,6 +16,15 @@ Changelog] format and adhering to [Semantic Versioning].
 - Reject OAuth access tokens that were issued before this version, because they
   have no audience. Clients have to refresh the token or sign in again
   ([0257f13]).
+- Require PKCE with the `S256` method from OAuth clients that connect without a
+  client secret
+  ([34e3afb]).
+- Require [`DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`] or
+  [`DOCSPACE_OAUTH_CLIENT_SECRET`] when OAuth is enabled, even if the signing of
+  access tokens is disabled, because the key is also used for encryption
+  ([34e3afb]).
+- Add the `iss` parameter ([RFC 9207]) to the OAuth authorization response
+  ([34e3afb]).
 
 ### Fixed
 
@@ -29,6 +38,16 @@ Changelog] format and adhering to [Semantic Versioning].
 
 ### Security
 
+- Encrypt the ONLYOFFICE Apps access and refresh tokens given to OAuth clients.
+  Before, a client could extract them and call the ONLYOFFICE Apps API directly,
+  bypassing the expiration and audience of the MCP token. Refresh tokens issued
+  before this version are still accepted and replaced with encrypted ones
+  ([34e3afb]).
+- Issue own OAuth authorization codes, which expire in 5 minutes and are bound
+  to the client, the `redirect_uri` and the PKCE challenge. Before, the server
+  announced PKCE but did not check it, so an intercepted code could be exchanged
+  for a token
+  ([34e3afb]).
 - Show a consent page with the address of the client before the OAuth sign-in in
   ONLYOFFICE Apps, and complete the sign-in only in the browser where access was
   allowed. Before, a link to `/oauth/authorize` with the `redirect_uri` of an
@@ -598,8 +617,11 @@ There are no noticeable changes in version [3.0.1].
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
 [RFC 8707]: https://www.rfc-editor.org/rfc/rfc8707.html
+[RFC 9207]: https://www.rfc-editor.org/rfc/rfc9207.html
 [`DOCSPACE_BASE_URL`]: docs/reference/global-configuration.md#docspace_base_url
+[`DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`]: docs/reference/global-configuration.md#docspace_oauth_auth_token_secret_key
 [`DOCSPACE_OAUTH_BASE_URL`]: docs/reference/global-configuration.md#docspace_oauth_base_url
+[`DOCSPACE_OAUTH_CLIENT_SECRET`]: docs/reference/global-configuration.md#docspace_oauth_client_secret
 [`DOCSPACE_SERVER_BASE_URL`]: docs/reference/global-configuration.md#docspace_server_base_url
 
 [Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.1...HEAD/
@@ -625,6 +647,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[34e3afb]: https://github.com/onlyoffice/docspace-mcp/commit/34e3afb0701d570f9912faa87a991261409676a2/
 [72aafaf]: https://github.com/onlyoffice/docspace-mcp/commit/72aafaf3b11be67a1bd2d85d05c50094420744b0/
 [8e27c54]: https://github.com/onlyoffice/docspace-mcp/commit/8e27c549e87349e7ed554f6a0c94b91d73bca51c/
 [ca7747f]: https://github.com/onlyoffice/docspace-mcp/commit/ca7747f9475685f4e7660cf5b2286c3f5d0525d9/

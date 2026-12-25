@@ -6,6 +6,8 @@
 import jwt from "jsonwebtoken"
 import * as z from "zod"
 import * as r from "../util/result.ts"
+import type {SealPurpose} from "./sealer.ts"
+import {isSealed} from "./sealer.ts"
 import {JwsHeaderSchema, JwtClaimsSchema} from "./shared.ts"
 
 export class InvalidAuthTokenError extends Error {
@@ -19,9 +21,14 @@ export const AuthTokenPayloadSchema = z.object({
   exp: z.number().optional(),
   nbf: z.number(),
   iat: z.number(),
-  // Tokens issued before the audience was added must still be decoded, so that
-  // they can be revoked and are rejected as OAuth tokens.
   aud: z.string().optional(),
+  tkn: z.string(),
+})
+
+// Tokens issued before the encryption was added are accepted only to be revoked.
+const LegacyAuthTokenPayloadSchema = z.object({
+  nbf: z.number(),
+  iat: z.number(),
   hdr: JwsHeaderSchema,
   pld: JwtClaimsSchema,
   sgn: z.string(),
@@ -34,6 +41,12 @@ export type AuthTokensConfig = {
   ttl: number
   secretKey: string
   audience: string
+  sealer: AuthTokensSealer
+}
+
+export type AuthTokensSealer = {
+  seal(purpose: SealPurpose, value: string): string
+  open(purpose: SealPurpose, sealed: string): r.Result<string, Error>
 }
 
 export type AuthTokensAlgorithm = "HS256" | "HS384" | "HS512" | ""
@@ -43,6 +56,7 @@ export class AuthTokens {
   private ttl: number
   private secretKey: string
   private audience: string
+  private sealer: AuthTokensSealer
 
   constructor(config: AuthTokensConfig) {
     if (!config.algorithm || !config.secretKey) {
@@ -55,6 +69,7 @@ export class AuthTokens {
 
     this.ttl = config.ttl
     this.audience = config.audience
+    this.sealer = config.sealer
   }
 
   verify(t: string): r.Result<[string, AuthTokenPayload], Error> {
@@ -90,39 +105,69 @@ export class AuthTokens {
       return r.error(new InvalidAuthTokenError("Parsing payload", {cause: tp.error}))
     }
 
-    // Use objects directly from the payload to preserve field order.
-    const tt = `${base64url(jw.v.payload.hdr)}.${base64url(jw.v.payload.pld)}.${jw.v.payload.sgn}`
+    const tt = this.sealer.open("access", tp.data.tkn)
+    if (tt.err) {
+      return r.error(new InvalidAuthTokenError("Opening token", {cause: tt.err}))
+    }
 
-    return r.ok([tt, tp.data])
+    return r.ok([tt.v, tp.data])
   }
 
-  decode(t: string): r.Result<[string, AuthTokenPayload], Error> {
-    const co: jwt.DecodeOptions = {
-      complete: true,
+  /**
+   * Tells whether the token looks like issued by this server, without verifying
+   * it.
+   */
+  recognize(t: string): boolean {
+    const p = jwt.decode(t)
+    return AuthTokenPayloadSchema.safeParse(p).success || LegacyAuthTokenPayloadSchema.safeParse(p).success
+  }
+
+  /**
+   * Returns the ONLYOFFICE Apps token to revoke. The access token may be
+   * expired.
+   */
+  unwrap(t: string): r.Result<string, Error> {
+    if (isSealed("refresh", t)) {
+      return this.decodeRefresh(t)
     }
 
-    const jw = jwt.decode(t, co)
-    if (!jw) {
-      return r.error(new InvalidAuthTokenError("Invalid token"))
+    const p = jwt.decode(t)
+
+    const tp = AuthTokenPayloadSchema.safeParse(p)
+    if (tp.success) {
+      const tt = this.sealer.open("access", tp.data.tkn)
+      if (tt.err) {
+        return r.error(new InvalidAuthTokenError("Opening token", {cause: tt.err}))
+      }
+      return r.ok(tt.v)
     }
 
-    if (typeof jw === "string") {
-      return r.error(new Error("Invalid options"))
+    const lp = LegacyAuthTokenPayloadSchema.safeParse(p)
+    if (lp.success && p && typeof p === "object") {
+      // Use objects directly from the payload to preserve field order.
+      return r.ok(`${base64url(p.hdr)}.${base64url(p.pld)}.${p.sgn}`)
     }
 
-    if (typeof jw.payload === "string") {
-      return r.error(new InvalidAuthTokenError("Invalid payload"))
+    return r.error(new InvalidAuthTokenError("Invalid token"))
+  }
+
+  encodeRefresh(t: string): string {
+    return this.sealer.seal("refresh", t)
+  }
+
+  decodeRefresh(t: string): r.Result<string, Error> {
+    // Clients connected before the encryption was added hold refresh tokens of
+    // ONLYOFFICE Apps. They get a sealed one in exchange.
+    if (!isSealed("refresh", t)) {
+      return r.ok(t)
     }
 
-    const tp = AuthTokenPayloadSchema.safeParse(jw.payload)
-    if (!tp.success) {
-      return r.error(new InvalidAuthTokenError("Parsing payload", {cause: tp.error}))
+    const tt = this.sealer.open("refresh", t)
+    if (tt.err) {
+      return r.error(new InvalidAuthTokenError("Opening token", {cause: tt.err}))
     }
 
-    // Use objects directly from the payload to preserve field order.
-    const tt = `${base64url(jw.payload.hdr)}.${base64url(jw.payload.pld)}.${jw.payload.sgn}`
-
-    return r.ok([tt, tp.data])
+    return r.ok(tt.v)
   }
 
   encode(t: string): r.Result<[string, AuthTokenPayload], Error> {
@@ -176,9 +221,7 @@ export class AuthTokens {
       nbf,
       iat,
       aud: this.audience,
-      hdr: jw.header,
-      pld: jw.payload,
-      sgn: jw.signature,
+      tkn: this.sealer.seal("access", t),
     }
 
     if (!tp.exp) {

@@ -19,14 +19,18 @@ export const StateTokenPayloadSchema = z.object({
   nbf: z.number(),
   iat: z.number(),
   consent: z.string(),
+  client_id: z.string(),
   redirect_uri: z.string(),
   state: z.string().optional(),
+  code_challenge: z.string().optional(),
 })
 
 export type State = {
   consent: string
+  client_id: string
   redirect_uri: string
   state?: string | undefined
+  code_challenge?: string | undefined
 }
 
 export type StateTokenPayload = z.infer<typeof StateTokenPayloadSchema>
@@ -90,11 +94,16 @@ export class StateTokens {
 
     const st: State = {
       consent: tp.data.consent,
+      client_id: tp.data.client_id,
       redirect_uri: tp.data.redirect_uri,
     }
 
     if (tp.data.state) {
       st.state = tp.data.state
+    }
+
+    if (tp.data.code_challenge) {
+      st.code_challenge = tp.data.code_challenge
     }
 
     return r.ok(st)
@@ -116,11 +125,16 @@ export class StateTokens {
       nbf: iat,
       iat,
       consent: s.consent,
+      client_id: s.client_id,
       redirect_uri: s.redirect_uri,
     }
 
     if (s.state) {
       tp.state = s.state
+    }
+
+    if (s.code_challenge) {
+      tp.code_challenge = s.code_challenge
     }
 
     if (!tp.exp) {

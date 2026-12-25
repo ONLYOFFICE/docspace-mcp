@@ -299,7 +299,7 @@ export const oauthAuthTokenTtl: Item = {
 
 export const oauthAuthTokenSecretKey: Item = {
   title: "OAuth Auth Token Secret Key",
-  description: "The secret key to use for signing OAuth access tokens.",
+  description: "The secret key to use for signing OAuth access tokens and encrypting the ONLYOFFICE Apps tokens inside them.",
   distributions: ["js", "oci"],
   transports: ["sse", "streamable-http"],
   type: "string",

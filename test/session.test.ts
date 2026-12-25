@@ -7,7 +7,7 @@ import type http from "node:http"
 import type net from "node:net"
 import test from "node:test"
 import jwt from "jsonwebtoken"
-import {deriveSecretKey} from "../lib/oauth.ts"
+import {Codes, Sealer, deriveSecretKey} from "../lib/oauth.ts"
 import * as context from "../lib/util/context.ts"
 import {Logger} from "../lib/util/logger.ts"
 import * as utilMcp from "../lib/util/mcp.ts"
@@ -111,6 +111,9 @@ function url(a: net.AddressInfo): string {
 }
 
 async function login(u: string, c: Claims): Promise<Record<string, string>> {
+  const redirect = "http://localhost:8030"
+  const codes = new Codes(new Sealer({secretKey: "yyy", audience: new URL(u).origin}))
+
   const res = await fetch(new URL("oauth/token", u), {
     method: "POST",
     headers: {
@@ -118,7 +121,8 @@ async function login(u: string, c: Claims): Promise<Record<string, string>> {
     },
     body: new URLSearchParams({
       grant_type: "authorization_code",
-      code: JSON.stringify(c),
+      code: codes.encode({code: JSON.stringify(c), client_id: "xxx", redirect_uri: redirect}),
+      redirect_uri: redirect,
     }),
   })
   assert.equal(res.status, 200)

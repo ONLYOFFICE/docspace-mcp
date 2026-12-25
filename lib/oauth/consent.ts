@@ -11,6 +11,7 @@ export type ConsentPageOptions = {
   clientId: string
   redirectUri: string
   state: string
+  codeChallenge: string
   csrf: string
   retry?: boolean
 }
@@ -57,6 +58,7 @@ ${retry}<p>The application will act on your behalf with all the permissions of t
 <input type="hidden" name="client_id" value="${escapeHtml(o.clientId)}">
 <input type="hidden" name="redirect_uri" value="${escapeHtml(o.redirectUri)}">
 <input type="hidden" name="state" value="${escapeHtml(o.state)}">
+<input type="hidden" name="code_challenge" value="${escapeHtml(o.codeChallenge)}">
 <input type="hidden" name="csrf" value="${escapeHtml(o.csrf)}">
 <button class="primary" name="decision" value="allow">Allow</button>
 <button name="decision" value="deny">Deny</button>

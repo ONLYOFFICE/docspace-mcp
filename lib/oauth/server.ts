@@ -716,14 +716,11 @@ export class Server {
 
     const csrf = readCookie(req, this.csrfCookie)
 
-    if (ib.data.decision === "deny") {
-      // Without the check, other sites could use this server to redirect users.
-      if (!csrf || csrf !== ib.data.csrf) {
-        res.set(consentPageHeaders)
-        res.send(refusalPage({denied: true}))
-        return
-      }
-      this.refuse(res, ib.data, "access_denied")
+    // Only registered clients are notified, so for others there is no reason to
+    // ask again when the token does not match.
+    if (ib.data.decision === "deny" && (!csrf || !isRegistered(ib.data.client_id))) {
+      res.set(consentPageHeaders)
+      res.send(refusalPage({denied: true}))
       return
     }
 
@@ -754,6 +751,13 @@ export class Server {
       res.status(403)
       res.set(consentPageHeaders)
       res.send(consentPage(po))
+      return
+    }
+
+    // Only after the token check, otherwise other sites could use this server to
+    // redirect users.
+    if (ib.data.decision === "deny") {
+      this.refuse(res, ib.data, "access_denied")
       return
     }
 

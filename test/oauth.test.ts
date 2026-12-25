@@ -4665,17 +4665,43 @@ void test.suite("oauth server", async() => {
       const id = await requestClientId(a, ["http://127.0.0.1/cb"])
       const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
 
-      const ta: ConsentForm[] = [
-        {...f, cookie: ""},
-        {...f, fields: {...f.fields, csrf: "bad"}},
+      const ta: [ConsentForm, number][] = [
+        [{...f, cookie: ""}, 200],
+        [{...f, fields: {...f.fields, csrf: "bad"}}, 403],
       ]
 
-      for (const tt of ta) {
+      for (const [tt, status] of ta) {
         const res = await submitConsent(a, tt, "deny")
-        assert.equal(res.status, 200)
+        assert.equal(res.status, status)
         assert.equal(res.headers.get("Location"), null)
         assert.ok(!(await res.text()).includes("<a "))
       }
+    })
+
+    void test("asks again after a refusal on an outdated page", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb"])
+      const q = new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb", state: "sss"})
+
+      // Pages opened at the same time on a first visit get different tokens, and
+      // the browser keeps only the last cookie.
+      const old = await requestConsentForm(a, q)
+      const {cookie} = await requestConsentForm(a, q)
+
+      let res = await submitConsent(a, {...old, cookie}, "deny")
+      assert.equal(res.status, 403)
+      assert.equal(res.headers.get("Location"), null)
+
+      const b = await res.text()
+      assert.ok(b.includes("Please choose again"))
+
+      res = await submitConsent(a, {cookie, fields: readFields(b)}, "deny")
+      assert.equal(res.status, 303)
+
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.searchParams.get("error"), "access_denied")
+      assert.equal(l.v.searchParams.get("state"), "sss")
     })
 
     void test("does not return an upstream error to the client in another browser", async(t) => {

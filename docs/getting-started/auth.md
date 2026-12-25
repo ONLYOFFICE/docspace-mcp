@@ -72,10 +72,12 @@ The page appears each time a client connects, but not when it refreshes its
 token. Sign-in has to be completed in the browser where access was allowed, with
 cookies enabled.
 
-If you deny access here or in ONLYOFFICE Apps, a registered client on your
-computer is notified automatically. For other registered clients, the page offers
-a link back to the application, because anyone can register an address. Clients
-whose redirect URIs are not checked are not notified.
+If you deny access here or in ONLYOFFICE Apps, a registered client with a
+loopback address, such as `http://127.0.0.1`, is notified automatically. For
+other registered clients, including desktop applications with their own URL
+scheme such as `cursor://`, the page offers a link back to the application,
+because anyone can register an address. Clients whose redirect URIs are not
+checked are not notified.
 
 ## Redirect URIs
 
@@ -90,9 +92,10 @@ protects the user:
 
 - The client uses its own ONLYOFFICE Apps OAuth application, whose client
   addresses are unknown to the MCP server;
-- The client registered before this check was added and still uses the shared
-  client ID. The MCP server logs a warning about such requests. A future version
-  will reject them.
+- The request uses the shared client ID, which clients received before this check
+  was added. This ID is not secret, so anyone can use it with any address. The
+  MCP server logs a warning about such requests. A future version will reject
+  them.
 
 ## PKCE
 

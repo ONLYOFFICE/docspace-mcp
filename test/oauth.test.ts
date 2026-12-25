@@ -3045,6 +3045,9 @@ void test.suite("oauth server", async() => {
           "http://attacker.example/callback",
           "http://127.0.0.1.attacker.example/callback",
           "http://localhost.attacker.example/callback",
+          "https://client.example/callback#",
+          "https://client.example/callback#fragment",
+          "http://localhost:8030/#/callback",
         ]
 
         for (const v of ta) {
@@ -4482,6 +4485,12 @@ void test.suite("oauth server", async() => {
         assert.notEqual(b.client_id, "test")
       })
 
+      void test("accepts an encoded number sign in the redirect URI", async(t) => {
+        const a = await setup(t, e)
+        const res = await requestRegister(a, {redirect_uris: ["https://app.example/cb?a=%23"]})
+        assert.equal(res.status, 201)
+      })
+
       void test("rejects missing, unsafe and too long redirect URIs", async(t) => {
         const a = await setup(t, {...e, DOCSPACE_SERVER_RATE_LIMITS_OAUTH_REGISTER_CAPACITY: 0})
 
@@ -4492,6 +4501,8 @@ void test.suite("oauth server", async() => {
           {redirect_uris: ["https://app.example/cb", "javascript:alert(1)"]},
           {redirect_uris: ["http://app.example/cb"]},
           {redirect_uris: ["not a url"]},
+          {redirect_uris: ["https://app.example/cb#"]},
+          {redirect_uris: ["https://app.example/cb", "https://app.example/cb#fragment"]},
           {redirect_uris: [`https://app.example/${"a".repeat(2000)}`]},
         ]
 

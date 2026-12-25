@@ -3047,6 +3047,9 @@ void test.suite("oauth server", async() => {
           "http://attacker.example/callback",
           "http://127.0.0.1.attacker.example/callback",
           "http://localhost.attacker.example/callback",
+          "https://client.example/callback#",
+          "https://client.example/callback#fragment",
+          "http://localhost:8030/#/callback",
         ]
 
         for (const v of ta) {
@@ -3679,6 +3682,34 @@ void test.suite("oauth server", async() => {
       const {code, ...q} = Object.fromEntries(l.v.searchParams)
       assert.ok(code)
       assert.deepEqual(q, {a: "1", b: "2", iss: endpoint(a, "/").origin, state: "sss"})
+    })
+
+    void test("does not encode the query of the redirect URI again", async(t) => {
+      const a = await setup(t, {})
+
+      for (const q of ["?a=a%20b&flag&c=%E4~(d)", "??a=1", "??code=1&?code=2"]) {
+        const uri = `https://app.example/cb${q}`
+        const p = await approve(a, new URLSearchParams({redirect_uri: uri, state: "sss"}))
+
+        const res = await requestCallback(a, p.state, p.cookie)
+        const l = res.headers.get("Location")
+        assert.ok(l?.startsWith(`${uri}&code=mcp-code.`), String(l))
+      }
+    })
+
+    void test("replaces the response parameters in the query of the redirect URI", async(t) => {
+      const a = await setup(t, {})
+      const p = await approve(a, new URLSearchParams({redirect_uri: "https://app.example/cb?code=x&a=1&co%64e=y&state=z&iss=w", state: "sss"}))
+
+      const l = parseFetchLocation(await requestCallback(a, p.state, p.cookie))
+      assert.ok(l.err === undefined)
+
+      const q = l.v.searchParams
+      assert.deepEqual([...q.keys()].sort(), ["a", "code", "iss", "state"])
+      assert.notEqual(q.get("code"), "x")
+      assert.notEqual(q.get("code"), "y")
+      assert.equal(q.get("iss"), endpoint(a, "/").origin)
+      assert.equal(q.get("state"), "sss")
     })
 
     void test.suite("browser binding", () => {
@@ -4491,6 +4522,12 @@ void test.suite("oauth server", async() => {
         assert.notEqual(b.client_id, "test")
       })
 
+      void test("accepts an encoded number sign in the redirect URI", async(t) => {
+        const a = await setup(t, e)
+        const res = await requestRegister(a, {redirect_uris: ["https://app.example/cb?a=%23"]})
+        assert.equal(res.status, 201)
+      })
+
       void test("rejects missing, unsafe and too long redirect URIs", async(t) => {
         const a = await setup(t, {...e, DOCSPACE_SERVER_RATE_LIMITS_OAUTH_REGISTER_CAPACITY: 0})
 
@@ -4501,6 +4538,8 @@ void test.suite("oauth server", async() => {
           {redirect_uris: ["https://app.example/cb", "javascript:alert(1)"]},
           {redirect_uris: ["http://app.example/cb"]},
           {redirect_uris: ["not a url"]},
+          {redirect_uris: ["https://app.example/cb#"]},
+          {redirect_uris: ["https://app.example/cb", "https://app.example/cb#fragment"]},
           {redirect_uris: [`https://app.example/${"a".repeat(2000)}`]},
         ]
 
@@ -4658,6 +4697,16 @@ void test.suite("oauth server", async() => {
           })
         })
 
+        void test("does not encode the query of the redirect URI again", async(t) => {
+          const a = await setup(t, env)
+          const uri = "http://127.0.0.1/cb?a=a%20b&flag&c=%E4~(d)"
+          const id = await requestClientId(a, [uri])
+
+          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri}))
+          const l = res.headers.get("Location")
+          assert.ok(l?.startsWith(`${uri}&error=access_denied&`), String(l))
+        })
+
         void test("asks the user before returning to other addresses", async(t) => {
           const a = await setup(t, env)
           const redirects = [redirect, "cursor://auth/callback", "microsoft-edge:https://attacker.example/"]
@@ -4698,17 +4747,43 @@ void test.suite("oauth server", async() => {
       const id = await requestClientId(a, ["http://127.0.0.1/cb"])
       const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
 
-      const ta: ConsentForm[] = [
-        {...f, cookie: ""},
-        {...f, fields: {...f.fields, csrf: "bad"}},
+      const ta: [ConsentForm, number][] = [
+        [{...f, cookie: ""}, 200],
+        [{...f, fields: {...f.fields, csrf: "bad"}}, 403],
       ]
 
-      for (const tt of ta) {
+      for (const [tt, status] of ta) {
         const res = await submitConsent(a, tt, "deny")
-        assert.equal(res.status, 200)
+        assert.equal(res.status, status)
         assert.equal(res.headers.get("Location"), null)
         assert.ok(!(await res.text()).includes("<a "))
       }
+    })
+
+    void test("asks again after a refusal on an outdated page", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb"])
+      const q = new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb", state: "sss"})
+
+      // Pages opened at the same time on a first visit get different tokens, and
+      // the browser keeps only the last cookie.
+      const old = await requestConsentForm(a, q)
+      const {cookie} = await requestConsentForm(a, q)
+
+      let res = await submitConsent(a, {...old, cookie}, "deny")
+      assert.equal(res.status, 403)
+      assert.equal(res.headers.get("Location"), null)
+
+      const b = await res.text()
+      assert.ok(b.includes("Please choose again"))
+
+      res = await submitConsent(a, {cookie, fields: readFields(b)}, "deny")
+      assert.equal(res.status, 303)
+
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.searchParams.get("error"), "access_denied")
+      assert.equal(l.v.searchParams.get("state"), "sss")
     })
 
     void test("does not return an upstream error to the client in another browser", async(t) => {
@@ -5386,7 +5461,7 @@ void test.suite("oauth server", async() => {
       const redirect = "http://localhost:8030"
       const pkce = {code_challenge: challenge, code_challenge_method: "S256"}
 
-      const setupPublic = async(t: test.TestContext): Promise<[net.AddressInfo, Record<string, string>[]]> => {
+      const setupPublic = async(t: test.TestContext, e: object = {}): Promise<[net.AddressInfo, Record<string, string>[]]> => {
         const [hs, ha] = await setupHttp(t)
 
         const calls: Record<string, string>[] = []
@@ -5404,6 +5479,7 @@ void test.suite("oauth server", async() => {
           DOCSPACE_OAUTH_CLIENT_ID: "xxx",
           DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
           DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_CAPACITY: 0,
+          ...e,
         })
 
         return [a, calls]
@@ -5459,6 +5535,73 @@ void test.suite("oauth server", async() => {
         const res = await exchange(a, {code, redirect_uri: redirect, client_secret: "yyy"})
         assert.equal(res.status, 200)
         assert.equal(calls.length, 1)
+      })
+
+      void test("requires PKCE from a client with an empty secret", async(t) => {
+        const [a, calls] = await setupPublic(t, {DOCSPACE_OAUTH_CLIENT_ID: "", DOCSPACE_OAUTH_CLIENT_SECRET: ""})
+        const plain = await requestCode(a)
+        const code = await requestCode(a, {query: pkce})
+
+        let res = await exchange(a, {code: plain, redirect_uri: redirect, client_secret: ""})
+        await checkError(res, "invalid_grant")
+        assert.deepEqual(calls, [])
+
+        res = await exchange(a, {code, code_verifier: verifier, client_secret: ""})
+        assert.equal(res.status, 200)
+        assert.equal(calls.length, 1)
+      })
+
+      void test("checks the format of the verifier", async(t) => {
+        const [a, calls] = await setupPublic(t)
+
+        const request = async(v: string): Promise<Response> => {
+          const c = crypto.createHash("sha256").update(v).digest("base64url")
+          const code = await requestCode(a, {query: {...pkce, code_challenge: c}})
+          return await exchange(a, {code, code_verifier: v})
+        }
+
+        for (const v of ["a".repeat(42), "a".repeat(129), `${"a".repeat(43)}+`, `${"a".repeat(43)}\n`]) {
+          await checkError(await request(v), "invalid_request")
+        }
+
+        assert.deepEqual(calls, [])
+
+        for (const v of ["a".repeat(43), "aZ09-._~".repeat(16)]) {
+          const res = await request(v)
+          assert.equal(res.status, 200, v)
+        }
+
+        assert.equal(calls.length, 2)
+      })
+
+      void test("treats empty parameters as omitted", async(t) => {
+        const [a, calls] = await setupPublic(t)
+        const code = await requestCode(a, {query: pkce})
+        const plain = await requestCode(a, {query: {code_challenge: "", code_challenge_method: ""}})
+
+        const accepted: Record<string, string>[] = [
+          {code, redirect_uri: "", code_verifier: verifier},
+          {code: plain, redirect_uri: redirect, code_verifier: "", client_secret: "yyy"},
+        ]
+
+        for (const tt of accepted) {
+          const res = await exchange(a, tt)
+          assert.equal(res.status, 200)
+        }
+
+        assert.equal(calls.length, accepted.length)
+
+        const rejected: Record<string, string>[] = [
+          {code, redirect_uri: redirect, code_verifier: ""},
+          {code: plain, redirect_uri: redirect, code_verifier: ""},
+          {code: plain, redirect_uri: "", client_secret: "yyy"},
+        ]
+
+        for (const tt of rejected) {
+          await checkError(await exchange(a, tt), "invalid_grant")
+        }
+
+        assert.equal(calls.length, accepted.length)
       })
 
       void test("rejects an expired code", (t) => {

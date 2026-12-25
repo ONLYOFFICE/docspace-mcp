@@ -716,14 +716,11 @@ export class Server {
 
     const csrf = readCookie(req, this.csrfCookie)
 
-    if (ib.data.decision === "deny") {
-      // Without the check, other sites could use this server to redirect users.
-      if (!csrf || csrf !== ib.data.csrf) {
-        res.set(consentPageHeaders)
-        res.send(refusalPage({denied: true}))
-        return
-      }
-      this.refuse(res, ib.data, "access_denied")
+    // Only registered clients are notified, so for others there is no reason to
+    // ask again when the token does not match.
+    if (ib.data.decision === "deny" && (!csrf || !isRegistered(ib.data.client_id))) {
+      res.set(consentPageHeaders)
+      res.send(refusalPage({denied: true}))
       return
     }
 
@@ -754,6 +751,13 @@ export class Server {
       res.status(403)
       res.set(consentPageHeaders)
       res.send(consentPage(po))
+      return
+    }
+
+    // Only after the token check, otherwise other sites could use this server to
+    // redirect users.
+    if (ib.data.decision === "deny") {
+      this.refuse(res, ib.data, "access_denied")
       return
     }
 
@@ -934,9 +938,7 @@ export class Server {
 
     const ou = new URL(sd.v.redirect_uri)
 
-    for (const [k, v] of Object.entries(oq)) {
-      ou.searchParams.set(k, v)
-    }
+    addQuery(ou, oq)
 
     res.redirect(ou.href)
   }
@@ -1259,11 +1261,12 @@ export class Server {
     if (this.isRegisteredRedirectUri(o.client_id, o.redirect_uri)) {
       const u = new URL(o.redirect_uri)
 
-      u.searchParams.set("error", error)
-      u.searchParams.set("iss", this.issuer)
+      const q: Record<string, string> = {error, iss: this.issuer}
       if (o.state) {
-        u.searchParams.set("state", o.state)
+        q.state = o.state
       }
+
+      addQuery(u, q)
 
       if (isLocalRedirectUri(u)) {
         res.redirect(303, u.href)
@@ -1358,6 +1361,25 @@ type RefusedRequest = {
   client_id: string
   redirect_uri: string
   state?: string | undefined
+}
+
+// URL.searchParams encodes the whole query again, so a client that compares or
+// signs its own query would not recognize it.
+function addQuery(u: URL, params: Record<string, string>): void {
+  const q = new URLSearchParams(params).toString()
+  if (!u.search) {
+    u.search = q
+    return
+  }
+
+  // Both URLSearchParams and URL.search drop one leading "?", which may belong to
+  // the client.
+  const own = u.search.slice(1).split("&").filter((s) => {
+    const [k] = new URLSearchParams(`?${s}`).keys()
+    return k === undefined || !Object.hasOwn(params, k)
+  })
+
+  u.search = `?${[...own, q].join("&")}`
 }
 
 function invalidGrant(res: express.Response, err: Error): void {
@@ -1580,7 +1602,7 @@ function auth(o: AuthOptions): express.Handler {
       presentedId: b.data.client_id,
       clientId: b.data.client_id,
       clientSecret: b.data.client_secret,
-      authenticated: true,
+      authenticated: b.data.client_secret !== "",
     }
     next()
   }

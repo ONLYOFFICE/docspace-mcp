@@ -13,6 +13,8 @@ Changelog] format and adhering to [Semantic Versioning].
   specification requires redirect URIs to use HTTPS or a loopback address. The
   OAuth callback endpoint applies the same check before redirecting to the
   client ([0257f13], [8231c22], [ca7747f]).
+- Reject a `redirect_uri` with a fragment in OAuth registration and authorization
+  requests, as [RFC 6749] requires ([d85c2f2]).
 - Reject OAuth access tokens that were issued before this version, because they
   have no audience. Clients have to refresh the token or sign in again
   ([0257f13]).
@@ -73,7 +75,10 @@ Changelog] format and adhering to [Semantic Versioning].
   user who connected to it. A resource is accepted when it is the origin of
   [`DOCSPACE_SERVER_BASE_URL`] or its `/mcp` or `/sse` endpoint, so the option
   must match the public address of the server. Requests without `resource` are
-  still accepted and logged as a warning ([0257f13]).
+  still accepted and logged as a warning. This does not protect clients that
+  omit `resource`, for example when a malicious MCP server has no protected
+  resource metadata. Only the client can detect this, by validating the issuer
+  of the authorization server ([0257f13]).
 - Accept only the redirect URIs that the OAuth client registered. They must match
   exactly, except for the port of loopback addresses. Before, any address was
   accepted for any client. Clients with the shared client ID or with their own
@@ -632,6 +637,7 @@ There are no noticeable changes in version [3.0.1].
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
+[RFC 6749]: https://www.rfc-editor.org/rfc/rfc6749.html
 [RFC 8707]: https://www.rfc-editor.org/rfc/rfc8707.html
 [RFC 9207]: https://www.rfc-editor.org/rfc/rfc9207.html
 [`DOCSPACE_BASE_URL`]: docs/reference/global-configuration.md#docspace_base_url
@@ -664,6 +670,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
 [fa176af]: https://github.com/onlyoffice/docspace-mcp/commit/fa176af3593d6ca6f2a8c0fd64cc9d7047b1155d/
+[d85c2f2]: https://github.com/onlyoffice/docspace-mcp/commit/d85c2f2c15ac213493aacacf6ae295b5f22d94f8/
 [486b273]: https://github.com/onlyoffice/docspace-mcp/commit/486b2731d0ddf4b6580c393ab5eddd2bb064410a/
 [258daa7]: https://github.com/onlyoffice/docspace-mcp/commit/258daa7c9c7f618da7d2a99cf1e860c89015ef88/
 [7068e31]: https://github.com/onlyoffice/docspace-mcp/commit/7068e317549db5bb8930450a034bcd4e2a625c1e/

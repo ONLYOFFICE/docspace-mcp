@@ -44,12 +44,18 @@ export function checkResource(identifier: string, resource: string): r.Result<vo
 }
 
 /**
+ * {@link https://www.rfc-editor.org/rfc/rfc6749#section-3.1.2 | RFC 6749 Reference}
  * {@link https://www.rfc-editor.org/rfc/rfc8252#section-7 | RFC 8252 Reference}
  */
 export function checkRedirectUri(uri: string): r.Result<void, Error> {
   const u = r.safeNew(URL, uri)
   if (u.err) {
     return r.error(new Error("Parsing redirect URI", {cause: u.err}))
+  }
+
+  // The hash property is also empty for a URL that ends with a bare "#".
+  if (uri.includes("#")) {
+    return r.error(new Error("Redirect URI contains fragment"))
   }
 
   switch (u.v.protocol) {

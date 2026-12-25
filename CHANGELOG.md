@@ -13,6 +13,8 @@ Changelog] format and adhering to [Semantic Versioning].
   specification requires redirect URIs to use HTTPS or a loopback address. The
   OAuth callback endpoint applies the same check before redirecting to the
   client ([0257f13], [8231c22], [ca7747f]).
+- Reject a `redirect_uri` with a fragment in OAuth registration and authorization
+  requests, as [RFC 6749] requires ([d85c2f2]).
 - Reject OAuth access tokens that were issued before this version, because they
   have no audience. Clients have to refresh the token or sign in again
   ([0257f13]).
@@ -23,6 +25,10 @@ Changelog] format and adhering to [Semantic Versioning].
   [`DOCSPACE_OAUTH_CLIENT_SECRET`] when OAuth is enabled, even if the signing of
   access tokens is disabled, because the key is also used for encryption
   ([34e3afb]).
+- Give each dynamically registered OAuth client its own client ID instead of the
+  shared one, and reject registration without valid `redirect_uris`. The shared
+  client ID is still accepted and logged as a warning, and a future version will
+  reject it ([7068e31]).
 - Add the `iss` parameter ([RFC 9207]) to the OAuth authorization response
   ([34e3afb]).
 
@@ -31,6 +37,13 @@ Changelog] format and adhering to [Semantic Versioning].
 - Fix returning error instead of inactive status from the OAuth introspect
   endpoint when the token is invalid, including tokens issued before this
   version ([4846e85]).
+- Fix returning a JSON error from the OAuth callback endpoint when the user denies
+  access in ONLYOFFICE Apps or the sign-in fails there. After this and after a
+  refusal on the consent page, a registered client gets the error with the `iss`
+  parameter: automatically on a loopback address, and through a link on the page
+  on other addresses ([258daa7]).
+- Fix losing the query parameters of the client `redirect_uri` in the OAuth
+  authorization response ([486b273]).
 - Fix accepting base URLs with a scheme other than HTTP or HTTPS in
   [`DOCSPACE_BASE_URL`], [`DOCSPACE_OAUTH_BASE_URL`],
   [`DOCSPACE_SERVER_BASE_URL`], the `base_url` query parameter and the
@@ -66,6 +79,10 @@ Changelog] format and adhering to [Semantic Versioning].
   omit `resource`, for example when a malicious MCP server has no protected
   resource metadata. Only the client can detect this, by validating the issuer
   of the authorization server ([0257f13]).
+- Accept only the redirect URIs that the OAuth client registered. They must match
+  exactly, except for the port of loopback addresses. Before, any address was
+  accepted for any client. Clients with the shared client ID or with their own
+  OAuth application are not checked ([7068e31]).
 - Issue OAuth access tokens with the server as the audience and accept only
   tokens with this audience ([0257f13]).
 
@@ -616,6 +633,7 @@ There are no noticeable changes in version [3.0.1].
 [Keep a Changelog]: https://keepachangelog.com/en/1.1.0/
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
+[RFC 6749]: https://www.rfc-editor.org/rfc/rfc6749.html
 [RFC 8707]: https://www.rfc-editor.org/rfc/rfc8707.html
 [RFC 9207]: https://www.rfc-editor.org/rfc/rfc9207.html
 [`DOCSPACE_BASE_URL`]: docs/reference/global-configuration.md#docspace_base_url
@@ -647,6 +665,10 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[d85c2f2]: https://github.com/onlyoffice/docspace-mcp/commit/d85c2f2c15ac213493aacacf6ae295b5f22d94f8/
+[486b273]: https://github.com/onlyoffice/docspace-mcp/commit/486b2731d0ddf4b6580c393ab5eddd2bb064410a/
+[258daa7]: https://github.com/onlyoffice/docspace-mcp/commit/258daa7c9c7f618da7d2a99cf1e860c89015ef88/
+[7068e31]: https://github.com/onlyoffice/docspace-mcp/commit/7068e317549db5bb8930450a034bcd4e2a625c1e/
 [34e3afb]: https://github.com/onlyoffice/docspace-mcp/commit/34e3afb0701d570f9912faa87a991261409676a2/
 [72aafaf]: https://github.com/onlyoffice/docspace-mcp/commit/72aafaf3b11be67a1bd2d85d05c50094420744b0/
 [8e27c54]: https://github.com/onlyoffice/docspace-mcp/commit/8e27c549e87349e7ed554f6a0c94b91d73bca51c/

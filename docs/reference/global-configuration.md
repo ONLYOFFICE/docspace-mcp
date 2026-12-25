@@ -266,7 +266,7 @@ TTL for OAuth access tokens in milliseconds. Set to `0` to disable token expirat
 
 ### DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY
 
-Secret key for signing OAuth access tokens and for encrypting the ONLYOFFICE Apps tokens and authorization codes given to clients. Tokens are signed with the key itself, and the encryption key is derived from it with HKDF-SHA256. Use a long random value, for example the output of `openssl rand -base64 32`: a weak key can be guessed offline from any issued access token, which also exposes the encrypted ONLYOFFICE Apps tokens. When empty, separate signing and encryption keys are derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required, even when signing is disabled. Changing the key requires all users to sign in again. To disable token signing, set `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM` to an empty string.
+Secret key for signing OAuth access tokens and for encrypting the ONLYOFFICE Apps tokens, authorization codes and client IDs given to clients. Tokens are signed with the key itself, and the encryption key is derived from it with HKDF-SHA256. Use a long random value, for example the output of `openssl rand -base64 32`: a weak key can be guessed offline from any issued access token, which also exposes the encrypted ONLYOFFICE Apps tokens. When empty, separate signing and encryption keys are derived from `DOCSPACE_OAUTH_CLIENT_SECRET` with HKDF-SHA256; without the client secret the key is required, even when signing is disabled. Changing the key requires all clients to register and all users to sign in again. To disable token signing, set `DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM` to an empty string.
 
 | | |
 |---|---|

@@ -14,7 +14,7 @@ export class InvalidSealError extends Error {
   }
 }
 
-export type SealPurpose = "access" | "refresh" | "code"
+export type SealPurpose = "access" | "refresh" | "code" | "client"
 
 export type SealerConfig = {
   secretKey: string

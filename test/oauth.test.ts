@@ -10,7 +10,7 @@ import test from "node:test"
 import jwt from "jsonwebtoken"
 import * as meta from "../lib/meta.ts"
 import type {SealPurpose} from "../lib/oauth.ts"
-import {Codes, Sealer} from "../lib/oauth.ts"
+import {Codes, Sealer, matchRedirectUri} from "../lib/oauth.ts"
 import * as r from "../lib/util/result.ts"
 import type {AsyncRequestListener, SetupBinOptions} from "./util.ts"
 import {
@@ -240,6 +240,35 @@ async function requestCallback(a: net.AddressInfo, state: string, cookie: string
   const u = endpoint(a, "/oauth/callback")
 
   u.searchParams.set("code", code)
+  u.searchParams.set("state", state)
+
+  return await fetch(u, {headers: {Cookie: cookie}, redirect: "manual"})
+}
+
+async function requestRegister(a: net.AddressInfo, body: object): Promise<Response> {
+  const i: RequestInit = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+    },
+    body: JSON.stringify(body),
+  }
+
+  return await fetch(endpoint(a, "/oauth/register"), i)
+}
+
+async function requestClientId(a: net.AddressInfo, redirects: string[]): Promise<string> {
+  const res = await requestRegister(a, {redirect_uris: redirects})
+  assert.equal(res.status, 201)
+
+  const b = await res.json() as {client_id: string}
+  return b.client_id
+}
+
+async function requestError(a: net.AddressInfo, state: string, cookie: string, error: string): Promise<Response> {
+  const u = endpoint(a, "/oauth/callback")
+
+  u.searchParams.set("error", error)
   u.searchParams.set("state", state)
 
   return await fetch(u, {headers: {Cookie: cookie}, redirect: "manual"})
@@ -3016,6 +3045,9 @@ void test.suite("oauth server", async() => {
           "http://attacker.example/callback",
           "http://127.0.0.1.attacker.example/callback",
           "http://localhost.attacker.example/callback",
+          "https://client.example/callback#",
+          "https://client.example/callback#fragment",
+          "http://localhost:8030/#/callback",
         ]
 
         for (const v of ta) {
@@ -3601,6 +3633,50 @@ void test.suite("oauth server", async() => {
 
         assert.ok(ab.v === `Found. Redirecting to ${l.v}`)
       })
+    })
+
+    void test("keeps the query of the redirect URI", async(t) => {
+      const a = await setup(t, {})
+      const p = await approve(a, new URLSearchParams({redirect_uri: "https://app.example/cb?a=1&b=2", state: "sss"}))
+
+      const res = await requestCallback(a, p.state, p.cookie)
+      assert.equal(res.status, 302)
+
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.origin + l.v.pathname, "https://app.example/cb")
+
+      const {code, ...q} = Object.fromEntries(l.v.searchParams)
+      assert.ok(code)
+      assert.deepEqual(q, {a: "1", b: "2", iss: endpoint(a, "/").origin, state: "sss"})
+    })
+
+    void test("does not encode the query of the redirect URI again", async(t) => {
+      const a = await setup(t, {})
+
+      for (const q of ["?a=a%20b&flag&c=%E4~(d)", "??a=1", "??code=1&?code=2"]) {
+        const uri = `https://app.example/cb${q}`
+        const p = await approve(a, new URLSearchParams({redirect_uri: uri, state: "sss"}))
+
+        const res = await requestCallback(a, p.state, p.cookie)
+        const l = res.headers.get("Location")
+        assert.ok(l?.startsWith(`${uri}&code=mcp-code.`), String(l))
+      }
+    })
+
+    void test("replaces the response parameters in the query of the redirect URI", async(t) => {
+      const a = await setup(t, {})
+      const p = await approve(a, new URLSearchParams({redirect_uri: "https://app.example/cb?code=x&a=1&co%64e=y&state=z&iss=w", state: "sss"}))
+
+      const l = parseFetchLocation(await requestCallback(a, p.state, p.cookie))
+      assert.ok(l.err === undefined)
+
+      const q = l.v.searchParams
+      assert.deepEqual([...q.keys()].sort(), ["a", "code", "iss", "state"])
+      assert.notEqual(q.get("code"), "x")
+      assert.notEqual(q.get("code"), "y")
+      assert.equal(q.get("iss"), endpoint(a, "/").origin)
+      assert.equal(q.get("state"), "sss")
     })
 
     void test.suite("browser binding", () => {
@@ -4386,79 +4462,362 @@ void test.suite("oauth server", async() => {
     })
 
     void test.suite("registration response", () => {
-      void test("returns client_id", async(t) => {
-        const e: object = {
-          DOCSPACE_OAUTH_CLIENT_ID: "xxx",
-          DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
-        }
+      const e: object = {
+        DOCSPACE_OAUTH_CLIENT_ID: "xxx",
+        DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
+        DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "zzz",
+      }
 
+      void test("seals the redirect URIs in the client ID", async(t) => {
         const a = await setup(t, e)
+        const redirects = ["https://app.example/cb", "http://127.0.0.1/", "cursor://auth/callback"]
 
-        const u = r.safeNew(URL, "/oauth/register", `http://[${a.address}]:${a.port}/`)
-        assert.ok(u.err === undefined)
+        const id = await requestClientId(a, redirects)
 
-        const i: RequestInit = {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-        }
-
-        const res = await r.safeAsync(fetch, u.v, i)
-        assert.ok(res.err === undefined)
-
-        assert.ok(res.v.status === 201)
-
-        const ab = await readFetchJson(res.v)
-        assert.ok(ab.err === undefined)
-
-        const eb: object = {
-          client_id: "xxx",
-        }
-
-        assert.deepEqual(ab.v, eb)
+        assert.deepEqual(JSON.parse(openSealed(a, "client", id)), {redirect_uris: redirects})
       })
 
       void test("echoes request body", async(t) => {
-        const e: object = {
-          DOCSPACE_OAUTH_CLIENT_ID: "xxx",
-          DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
-        }
-
         const a = await setup(t, e)
 
-        const u = r.safeNew(URL, "/oauth/register", `http://[${a.address}]:${a.port}/`)
-        assert.ok(u.err === undefined)
+        const res = await requestRegister(a, {client_id: "test", test: "test", redirect_uris: ["https://app.example/cb"]})
+        assert.equal(res.status, 201)
 
-        const ob: object = {
-          test: "test",
-        }
-
-        const sb = r.safeSync(JSON.stringify, ob, null, 2)
-        assert.ok(sb.err === undefined)
-
-        const i: RequestInit = {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-          },
-          body: sb.v,
-        }
-
-        const res = await r.safeAsync(fetch, u.v, i)
-        assert.ok(res.err === undefined)
-
-        assert.ok(res.v.status === 201)
-
-        const ab = await readFetchJson(res.v)
-        assert.ok(ab.err === undefined)
-
-        const eb: object = {
-          test: "test",
-        }
-
-        assert.partialDeepStrictEqual(ab.v, eb)
+        const b = await res.json() as Record<string, unknown>
+        assert.equal(b.test, "test")
+        assert.deepEqual(b.redirect_uris, ["https://app.example/cb"])
+        assert.notEqual(b.client_id, "test")
       })
+
+      void test("accepts an encoded number sign in the redirect URI", async(t) => {
+        const a = await setup(t, e)
+        const res = await requestRegister(a, {redirect_uris: ["https://app.example/cb?a=%23"]})
+        assert.equal(res.status, 201)
+      })
+
+      void test("rejects missing, unsafe and too long redirect URIs", async(t) => {
+        const a = await setup(t, {...e, DOCSPACE_SERVER_RATE_LIMITS_OAUTH_REGISTER_CAPACITY: 0})
+
+        const ta: object[] = [
+          {},
+          {redirect_uris: []},
+          {redirect_uris: "https://app.example/cb"},
+          {redirect_uris: ["https://app.example/cb", "javascript:alert(1)"]},
+          {redirect_uris: ["http://app.example/cb"]},
+          {redirect_uris: ["not a url"]},
+          {redirect_uris: ["https://app.example/cb#"]},
+          {redirect_uris: ["https://app.example/cb", "https://app.example/cb#fragment"]},
+          {redirect_uris: [`https://app.example/${"a".repeat(2000)}`]},
+        ]
+
+        for (const tt of ta) {
+          await checkError(await requestRegister(a, tt), "invalid_redirect_uri")
+        }
+      })
+    })
+  })
+
+  void test.suite("registered clients", () => {
+    const redirect = "https://app.example/cb"
+    const verifier = "a".repeat(43)
+    const pkce = {
+      code_challenge: crypto.createHash("sha256").update(verifier).digest("base64url"),
+      code_challenge_method: "S256",
+    }
+
+    const env = {
+      DOCSPACE_OAUTH_CLIENT_ID: "xxx",
+      DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
+      DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "zzz",
+      DOCSPACE_SERVER_RATE_LIMITS_OAUTH_AUTHORIZE_CAPACITY: 0,
+      DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_CAPACITY: 0,
+    }
+
+    const authorize = async(a: net.AddressInfo, id: string, uri: string): Promise<Response> => {
+      const u = endpoint(a, "/oauth/authorize")
+      u.search = new URLSearchParams({response_type: "code", client_id: id, redirect_uri: uri}).toString()
+      return await fetch(u, {redirect: "manual"})
+    }
+
+    const setupUpstream = async(t: test.TestContext): Promise<[net.AddressInfo, Record<string, string>[]]> => {
+      const [hs, ha] = await setupHttp(t)
+
+      const calls: Record<string, string>[] = []
+      hs.on("request", (req, res) => {
+        void (async() => {
+          const f = await readHttpForm(req)
+          assert.ok(f.err === undefined)
+          calls.push(f.v as Record<string, string>)
+          await sendAccessToken(req, res)
+        })()
+      })
+
+      return [await setup(t, {...env, DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`}), calls]
+    }
+
+    const post = async(a: net.AddressInfo, path: string, f: Record<string, string>): Promise<Response> => {
+      return await fetch(endpoint(a, path), {method: "POST", body: new URLSearchParams(f)})
+    }
+
+    void test("matches redirect URIs exactly except for the loopback port", () => {
+      const ta: [string, string, boolean][] = [
+        ["https://app.example/cb", "https://app.example/cb", true],
+        ["https://app.example/cb/", "https://app.example/cb", false],
+        ["https://app.example/cb?a=1", "https://app.example/cb", false],
+        ["https://app.example:8443/cb", "https://app.example/cb", false],
+        ["https://app.example.attacker.example/cb", "https://app.example/cb", false],
+        ["cursor://auth/callback", "cursor://auth/callback", true],
+        ["cursor://other/callback", "cursor://auth/callback", false],
+        ["http://127.0.0.1:5000/cb", "http://127.0.0.1/cb", true],
+        ["http://localhost:5000/cb", "http://localhost:6000/cb", true],
+        ["http://[::1]:5000/cb", "http://[::1]/cb", true],
+        ["http://localhost:5000", "http://localhost/", true],
+        ["http://localhost:5000/other", "http://localhost/cb", false],
+        ["http://localhost:5000/cb?a=1", "http://localhost/cb", false],
+        ["https://localhost:5000/cb", "http://localhost/cb", false],
+        ["http://localhost/cb", "http://127.0.0.1/cb", false],
+        ["http://localhost@attacker.example/cb", "http://localhost/cb", false],
+      ]
+
+      for (const [q, g, ok] of ta) {
+        assert.equal(matchRedirectUri(q, g), ok, `${q} ${g}`)
+      }
+    })
+
+    void test("shows the consent page only for registered redirect URIs", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, [redirect, "http://127.0.0.1/"])
+
+      assert.equal((await authorize(a, id, redirect)).status, 200)
+      assert.equal((await authorize(a, id, "http://127.0.0.1:5000/")).status, 200)
+      await checkError(await authorize(a, id, "https://attacker.example/cb"), "invalid_request")
+    })
+
+    void test("rejects client IDs that were not issued by this server", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, [redirect])
+      const v = JSON.stringify({redirect_uris: [redirect]})
+
+      const ta: string[] = [
+        "mcp-client.",
+        `${id.slice(0, -4)}AAAA`,
+        new Sealer({secretKey: "zzz", audience: "https://other.example"}).seal("client", v),
+        sealer(a).seal("code", v).replace("mcp-code.", "mcp-client."),
+      ]
+
+      for (const tt of ta) {
+        await checkError(await authorize(a, tt, redirect), "invalid_client")
+        await checkError(await post(a, "/oauth/token", {grant_type: "refresh_token", refresh_token: "vvv", client_id: tt}), "invalid_client", 401)
+      }
+    })
+
+    void test("rejects registered client IDs when registration is disabled", async(t) => {
+      const a = await setup(t, {DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "zzz"})
+      const id = sealer(a).seal("client", JSON.stringify({redirect_uris: [redirect]}))
+
+      await checkError(await authorize(a, id, redirect), "invalid_client")
+    })
+
+    void test("checks the redirect URI of the consent form", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, [redirect])
+      const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: redirect}))
+
+      f.fields.redirect_uri = "https://attacker.example/cb"
+
+      await checkError(await submitConsent(a, f, "allow"), "invalid_request")
+    })
+
+    const refusals: {name: string, refuse: (a: net.AddressInfo, q: URLSearchParams) => Promise<Response>}[] = [
+      {
+        name: "on the consent page",
+        refuse: async(a, q) => {
+          return await submitConsent(a, await requestConsentForm(a, q), "deny")
+        },
+      },
+      {
+        name: "in upstream",
+        refuse: async(a, q) => {
+          const p = await approve(a, q)
+          return await requestError(a, p.state, p.cookie, "access_denied")
+        },
+      },
+    ]
+
+    for (const {name, refuse} of refusals) {
+      void test.suite(`refusal ${name}`, () => {
+        void test("returns the error to an application on this computer", async(t) => {
+          const a = await setup(t, env)
+          const id = await requestClientId(a, ["http://127.0.0.1/cb?a=1"])
+
+          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1:5000/cb?a=1", state: "sss"}))
+          assert.equal(res.status, 303)
+
+          const l = parseFetchLocation(res)
+          assert.ok(l.err === undefined)
+          assert.equal(l.v.origin + l.v.pathname, "http://127.0.0.1:5000/cb")
+          assert.deepEqual(Object.fromEntries(l.v.searchParams), {
+            a: "1",
+            error: "access_denied",
+            iss: endpoint(a, "/").origin,
+            state: "sss",
+          })
+        })
+
+        void test("does not encode the query of the redirect URI again", async(t) => {
+          const a = await setup(t, env)
+          const uri = "http://127.0.0.1/cb?a=a%20b&flag&c=%E4~(d)"
+          const id = await requestClientId(a, [uri])
+
+          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri}))
+          const l = res.headers.get("Location")
+          assert.ok(l?.startsWith(`${uri}&error=access_denied&`), String(l))
+        })
+
+        void test("asks the user before returning to other addresses", async(t) => {
+          const a = await setup(t, env)
+          const redirects = [redirect, "cursor://auth/callback", "microsoft-edge:https://attacker.example/"]
+          const id = await requestClientId(a, redirects)
+
+          for (const uri of redirects) {
+            const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri}))
+            assert.equal(res.status, 200)
+            assert.equal(res.headers.get("Location"), null)
+
+            const b = await res.text()
+            assert.ok(b.includes("Access denied"))
+
+            const h = /<a href="([^"]*)">/.exec(b)
+            assert.ok(h)
+            assert.ok(h[1].startsWith(`${uri}?error=access_denied&#38;iss=`), h[1])
+          }
+        })
+
+        void test("does not return to unregistered addresses", async(t) => {
+          const a = await setup(t, env)
+
+          for (const id of ["xxx", "other"]) {
+            const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1:5000/cb"}))
+            assert.equal(res.status, 200)
+            assert.equal(res.headers.get("Location"), null)
+
+            const b = await res.text()
+            assert.ok(b.includes("Access denied"))
+            assert.ok(!b.includes("<a "))
+          }
+        })
+      })
+    }
+
+    void test("does not return to the client after a refusal submitted from another site", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb"])
+      const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+
+      const ta: [ConsentForm, number][] = [
+        [{...f, cookie: ""}, 200],
+        [{...f, fields: {...f.fields, csrf: "bad"}}, 403],
+      ]
+
+      for (const [tt, status] of ta) {
+        const res = await submitConsent(a, tt, "deny")
+        assert.equal(res.status, status)
+        assert.equal(res.headers.get("Location"), null)
+        assert.ok(!(await res.text()).includes("<a "))
+      }
+    })
+
+    void test("asks again after a refusal on an outdated page", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb"])
+      const q = new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb", state: "sss"})
+
+      // Pages opened at the same time on a first visit get different tokens, and
+      // the browser keeps only the last cookie.
+      const old = await requestConsentForm(a, q)
+      const {cookie} = await requestConsentForm(a, q)
+
+      let res = await submitConsent(a, {...old, cookie}, "deny")
+      assert.equal(res.status, 403)
+      assert.equal(res.headers.get("Location"), null)
+
+      const b = await res.text()
+      assert.ok(b.includes("Please choose again"))
+
+      res = await submitConsent(a, {cookie, fields: readFields(b)}, "deny")
+      assert.equal(res.status, 303)
+
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.searchParams.get("error"), "access_denied")
+      assert.equal(l.v.searchParams.get("state"), "sss")
+    })
+
+    void test("does not return an upstream error to the client in another browser", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb"])
+      const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+
+      await checkError(await requestError(a, p.state, "", "access_denied"), "invalid_request", 403)
+      await checkError(await requestError(a, "bad", p.cookie, "access_denied"), "invalid_request")
+    })
+
+    void test("returns other upstream errors to the client", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, ["http://127.0.0.1/cb", redirect])
+
+      let p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+      let res = await requestError(a, p.state, p.cookie, "invalid_scope")
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.searchParams.get("error"), "invalid_scope")
+
+      p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect}))
+      res = await requestError(a, p.state, p.cookie, "invalid_scope")
+      assert.ok((await res.text()).includes("Sign-in failed"))
+    })
+
+    void test("sends the shared client ID to upstream", async(t) => {
+      const [a, calls] = await setupUpstream(t)
+      const id = await requestClientId(a, [redirect])
+      const query = {client_id: id, redirect_uri: redirect, ...pkce}
+
+      const c = await submitConsent(a, await requestConsentForm(a, new URLSearchParams(query)), "allow")
+      const l = parseFetchLocation(c)
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.searchParams.get("client_id"), "xxx")
+
+      const code = await requestCode(a, {query})
+
+      let res = await post(a, "/oauth/token", {grant_type: "authorization_code", client_id: id, code, code_verifier: verifier})
+      assert.equal(res.status, 200)
+
+      res = await post(a, "/oauth/token", {grant_type: "refresh_token", client_id: id, refresh_token: "vvv"})
+      assert.equal(res.status, 200)
+
+      await post(a, "/oauth/revoke", {client_id: id, token: "vvv"})
+
+      assert.deepEqual(calls.map((c) => [c.client_id, c.client_secret]), Array(3).fill(["xxx", "yyy"]))
+    })
+
+    void test("rejects a code issued to another client", async(t) => {
+      const [a, calls] = await setupUpstream(t)
+      const id = await requestClientId(a, [redirect])
+      const other = await requestClientId(a, [redirect])
+      const code = await requestCode(a, {query: {client_id: id, redirect_uri: redirect, ...pkce}})
+
+      for (const tt of [other, "xxx"]) {
+        const f = {grant_type: "authorization_code", client_id: tt, code, code_verifier: verifier}
+        await checkError(await post(a, "/oauth/token", f), "invalid_grant")
+      }
+
+      assert.deepEqual(calls, [])
+    })
+
+    void test("still accepts the shared client ID with any redirect URI", async(t) => {
+      const a = await setup(t, env)
+
+      assert.equal((await authorize(a, "xxx", redirect)).status, 200)
     })
   })
 

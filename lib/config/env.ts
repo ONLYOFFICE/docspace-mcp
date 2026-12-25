@@ -38,8 +38,10 @@ export const EnvSchema = z.
       transform(zod.envBoolean()),
     [`${envPrefix}${spec.transport.env}`]: z.
       string().
+      trim().
       toLowerCase().
       prefault(prefault(spec.transport.default)).
+      transform((v) => v || prefault(spec.transport.default)).
       transform(zod.envUnion(spec.transport.choices)),
     [`${envPrefix}${spec.dynamic.env}`]: z.
       string().

@@ -41,6 +41,7 @@ import {
   RegisterRequestSchema,
   RevokeRequestSchema,
   TokenRequestSchema,
+  hashClientId,
 } from "./shared.ts"
 import type {State} from "./state.ts"
 import {InvalidStateTokenError} from "./state.ts"
@@ -662,6 +663,14 @@ export class Server {
       return
     }
 
+    // Checked here as well so that the user does not approve a request that cannot
+    // be completed.
+    const se = this.encodeState(iq.data, iq.data.redirect_uri, hashToken(""))
+    if (se.err) {
+      rejectState(res, se.err)
+      return
+    }
+
     // The token is reused so that pages opened in several tabs stay valid.
     let csrf = readCookie(req, this.csrfCookie)
     if (!csrf) {
@@ -757,7 +766,7 @@ export class Server {
     // Only after the token check, otherwise other sites could use this server to
     // redirect users.
     if (ib.data.decision === "deny") {
-      this.refuse(res, ib.data, "access_denied")
+      this.refuse(res, {...ib.data, registered: isRegistered(ib.data.client_id)}, "access_denied")
       return
     }
 
@@ -765,29 +774,9 @@ export class Server {
 
     const h = hashToken(v)
 
-    const st: State = {
-      consent: h,
-      client_id: ib.data.client_id,
-      redirect_uri: ib.data.redirect_uri,
-    }
-
-    if (ib.data.state) {
-      st.state = ib.data.state
-    }
-
-    if (ib.data.code_challenge) {
-      st.code_challenge = ib.data.code_challenge
-    }
-
-    const se = this.stateTokens.encode(st)
+    const se = this.encodeState(ib.data, ib.data.redirect_uri, h)
     if (se.err) {
-      const err = new Error("Encoding token", {cause: se.err})
-      const er: ErrorResponse = {
-        error: "server_error",
-        error_description: errors.format(err),
-      }
-      res.status(500)
-      res.json(er)
+      rejectState(res, se.err)
       return
     }
 
@@ -924,7 +913,7 @@ export class Server {
     const co: Code = {
       code,
       code_verifier: v,
-      client_id: sd.v.client_id,
+      client_id_hash: sd.v.client_id_hash,
       redirect_uri: sd.v.redirect_uri,
     }
 
@@ -1269,7 +1258,7 @@ export class Server {
       denied: error === "access_denied",
     }
 
-    if (this.isRegisteredRedirectUri(o.client_id, o.redirect_uri)) {
+    if (o.registered) {
       const u = new URL(o.redirect_uri)
 
       const q: Record<string, string> = {error, iss: this.issuer}
@@ -1292,12 +1281,36 @@ export class Server {
     res.send(refusalPage(po))
   }
 
-  private isRegisteredRedirectUri(clientId: string, redirectUri: string): boolean {
-    if (!this.clientId || !isRegistered(clientId)) {
-      return false
+  /**
+   * The client must have passed {@link acceptClient}.
+   */
+  private encodeState(o: StateRequest, redirectUri: string, consent: string): r.Result<string, Error> {
+    const st: State = {
+      consent,
+      // The client ID contains all registered redirect URIs and is too long.
+      client_id_hash: hashClientId(o.client_id),
+      registered: isRegistered(o.client_id),
+      redirect_uri: redirectUri,
     }
-    const v = this.registrations.verify(clientId)
-    return v.err === undefined && v.v.some((u) => matchRedirectUri(redirectUri, u))
+
+    if (o.state) {
+      st.state = o.state
+    }
+
+    if (o.code_challenge) {
+      st.code_challenge = o.code_challenge
+    }
+
+    const t = this.stateTokens.encode(st)
+    if (t.err) {
+      return r.error(new Error("Encoding token", {cause: t.err}))
+    }
+
+    if (t.v.length > maxStateLength) {
+      return r.error(new StateTooLongError("Redirect URI and state are too long"))
+    }
+
+    return r.ok(t.v)
   }
 
   /**
@@ -1368,10 +1381,41 @@ export class Server {
   }
 }
 
-type RefusedRequest = {
+// ONLYOFFICE Apps responds with an error 500 after the sign-in when the state is
+// longer than about 2200 characters.
+const maxStateLength = 2048
+
+class StateTooLongError extends Error {
+  constructor(...args: ConstructorParameters<typeof Error>) {
+    super(...args)
+    this.name = "StateTooLongError"
+  }
+}
+
+type StateRequest = {
   client_id: string
+  state?: string | undefined
+  code_challenge?: string | undefined
+}
+
+type RefusedRequest = {
+  registered: boolean
   redirect_uri: string
   state?: string | undefined
+}
+
+function rejectState(res: express.Response, err: Error): void {
+  const er: ErrorResponse = {
+    error: "server_error",
+    error_description: errors.format(err),
+  }
+  if (errors.as(err, StateTooLongError)) {
+    er.error = "invalid_request"
+    res.status(400)
+  } else {
+    res.status(500)
+  }
+  res.json(er)
 }
 
 // URL.searchParams encodes the whole query again, so a client that compares or

@@ -16,8 +16,8 @@ export class InvalidClientIdError extends Error {
   }
 }
 
-// The client ID is repeated in URLs, also inside the state and the code, so it
-// has to stay well below the usual URL limit of 8 KB.
+// The client ID is part of the authorization URL, so it has to stay well below
+// the usual URL limit of 8 KB.
 const maxLength = 2000
 
 const RegistrationSchema = z.object({

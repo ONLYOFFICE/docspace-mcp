@@ -44,6 +44,10 @@ Changelog] format and adhering to [Semantic Versioning].
   on other addresses ([258daa7]).
 - Fix losing the query parameters of the client `redirect_uri` in the OAuth
   authorization response ([486b273]).
+- Fix an error 500 in ONLYOFFICE Apps after the OAuth sign-in when the
+  `redirect_uri` and `state` of the client are too long. Such requests are now
+  rejected with `invalid_request` before the consent page
+  ([86599bf]).
 - Fix accepting base URLs with a scheme other than HTTP or HTTPS in
   [`DOCSPACE_BASE_URL`], [`DOCSPACE_OAUTH_BASE_URL`],
   [`DOCSPACE_SERVER_BASE_URL`], the `base_url` query parameter and the
@@ -680,6 +684,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[86599bf]: https://github.com/onlyoffice/docspace-mcp/commit/86599bf9a62300430d8e79c3ab864bbfad8bf965/
 [65f959a]: https://github.com/onlyoffice/docspace-mcp/commit/65f959af74f410e44d5ce031aceccc2f658ac17e/
 [27654dc]: https://github.com/onlyoffice/docspace-mcp/commit/27654dcf0249e8692ab02b56f6dfc45f82672f44/
 [ceadba7]: https://github.com/onlyoffice/docspace-mcp/commit/ceadba7dce84f6863c6522c992dbd9b868cbfbd4/

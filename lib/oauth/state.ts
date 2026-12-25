@@ -19,7 +19,8 @@ export const StateTokenPayloadSchema = z.object({
   nbf: z.number(),
   iat: z.number(),
   consent: z.string(),
-  client_id: z.string(),
+  client_id_hash: z.string(),
+  registered: z.boolean(),
   redirect_uri: z.string(),
   state: z.string().optional(),
   code_challenge: z.string().optional(),
@@ -27,7 +28,8 @@ export const StateTokenPayloadSchema = z.object({
 
 export type State = {
   consent: string
-  client_id: string
+  client_id_hash: string
+  registered: boolean
   redirect_uri: string
   state?: string | undefined
   code_challenge?: string | undefined
@@ -94,7 +96,8 @@ export class StateTokens {
 
     const st: State = {
       consent: tp.data.consent,
-      client_id: tp.data.client_id,
+      client_id_hash: tp.data.client_id_hash,
+      registered: tp.data.registered,
       redirect_uri: tp.data.redirect_uri,
     }
 
@@ -125,7 +128,8 @@ export class StateTokens {
       nbf: iat,
       iat,
       consent: s.consent,
-      client_id: s.client_id,
+      client_id_hash: s.client_id_hash,
+      registered: s.registered,
       redirect_uri: s.redirect_uri,
     }
 

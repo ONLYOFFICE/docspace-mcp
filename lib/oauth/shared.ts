@@ -6,6 +6,10 @@
 import crypto from "node:crypto"
 import * as z from "zod"
 
+export function hashClientId(clientId: string): string {
+  return crypto.createHash("sha256").update(clientId).digest("base64url")
+}
+
 /**
  * {@link https://www.rfc-editor.org/rfc/rfc5869 | RFC 5869 Reference}
  */

@@ -188,6 +188,74 @@ async function requestState(a: net.AddressInfo, q: URLSearchParams): Promise<str
   return s
 }
 
+const foreignResources: string[] = [
+  "https://attacker.example/mcp",
+  "//attacker.example/mcp",
+  "/other",
+  "/mcp/other",
+  "/mcp#",
+  "/mcp#fragment",
+  "invalid",
+]
+
+const ownResources: string[] = [
+  "",
+  "/",
+  "/mcp",
+  "/mcp/",
+  "/MCP",
+  "/mcp?toolsets=files",
+  "/sse",
+]
+
+function resolveResource(a: net.AddressInfo, v: string): string {
+  if (v === "" || v.startsWith("/") && !v.startsWith("//")) {
+    return `http://[${a.address}]:${a.port}${v}`
+  }
+  return v
+}
+
+async function requestAuthorize(a: net.AddressInfo, redirect: string, resources: string[]): Promise<Response> {
+  const u = new URL("/oauth/authorize", `http://[${a.address}]:${a.port}/`)
+
+  u.searchParams.set("response_type", "code")
+  u.searchParams.set("client_id", "xxx")
+  u.searchParams.set("redirect_uri", redirect)
+
+  for (const v of resources) {
+    u.searchParams.append("resource", v)
+  }
+
+  return await fetch(u, {redirect: "manual"})
+}
+
+async function requestToken(a: net.AddressInfo, grant: Record<string, string>, resources: string[]): Promise<Response> {
+  const f = new URLSearchParams(grant)
+
+  for (const v of resources) {
+    f.append("resource", v)
+  }
+
+  const i: RequestInit = {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/x-www-form-urlencoded",
+    },
+    body: f.toString(),
+  }
+
+  return await withAuth(globalThis.fetch)(new URL("/oauth/token", `http://[${a.address}]:${a.port}/`), i)
+}
+
+async function checkError(res: Response, error: string): Promise<void> {
+  assert.equal(res.status, 400)
+  assert.equal(res.headers.get("Location"), null)
+
+  const b = await readFetchJson(res)
+  assert.ok(b.err === undefined)
+  assert.partialDeepStrictEqual(b.v, {error})
+}
+
 function checkJwtAlg(t: string, alg: jwt.Algorithm, k: string): void {
   if (alg === "none") {
     const o: jwt.DecodeOptions = {
@@ -1426,6 +1494,7 @@ function testClientAuthErrorHandling(o: TestClientAuthErrorHandlingOptions): voi
 }
 
 type TestClientAuthOptions = {
+  env: object
   skipCredentials: boolean
   path: string
   body: Record<string, string>
@@ -1460,6 +1529,7 @@ function testClientAuth(o: TestClientAuthOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -1503,6 +1573,7 @@ function testClientAuth(o: TestClientAuthOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_CLIENT_ID: "xxx",
           DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
@@ -1547,6 +1618,7 @@ function testClientAuth(o: TestClientAuthOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_CLIENT_ID: "xxx",
           DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
@@ -1592,6 +1664,7 @@ function testClientAuth(o: TestClientAuthOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -1629,6 +1702,7 @@ function testClientAuth(o: TestClientAuthOptions): void {
 }
 
 type TestUserAgentOptions = {
+  env: object
   path: string
   body: Record<string, string>
 }
@@ -1648,6 +1722,7 @@ function testUserAgent(o: TestUserAgentOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -1694,6 +1769,7 @@ function testUserAgent(o: TestUserAgentOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_USER_AGENT: "test",
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
@@ -1731,6 +1807,7 @@ function testUserAgent(o: TestUserAgentOptions): void {
 }
 
 type TestAbortPropagationOptions = {
+  env: object
   path: string
   body: Record<string, string>
 }
@@ -1761,6 +1838,7 @@ function testAbortPropagation(o: TestAbortPropagationOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -1806,6 +1884,7 @@ function testAbortPropagation(o: TestAbortPropagationOptions): void {
 }
 
 type TestProxyHeaderForwardingOptions = {
+  env: object
   path: string
   body: Record<string, string>
 }
@@ -1826,6 +1905,7 @@ function testProxyHeaderForwarding(o: TestProxyHeaderForwardingOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -1873,6 +1953,7 @@ function testProxyHeaderForwarding(o: TestProxyHeaderForwardingOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -1911,6 +1992,7 @@ function testProxyHeaderForwarding(o: TestProxyHeaderForwardingOptions): void {
 }
 
 type TestProxyErrorHandlingOptions = {
+  env: object
   path: string
   body: Record<string, string>
 }
@@ -1933,6 +2015,7 @@ function testProxyErrorHandling(o: TestProxyErrorHandlingOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -1991,6 +2074,7 @@ function testProxyErrorHandling(o: TestProxyErrorHandlingOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -2044,6 +2128,7 @@ function testProxyErrorHandling(o: TestProxyErrorHandlingOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -2098,6 +2183,7 @@ function testProxyErrorHandling(o: TestProxyErrorHandlingOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -2191,6 +2277,7 @@ function testRequestIdReflection(o: TestRequestIdReflectionOptions): void {
 }
 
 type TestRequestIdForwardingOptions = {
+  env: object
   path: string
   body: Record<string, string>
 }
@@ -2213,6 +2300,7 @@ function testRequestIdForwarding(o: TestRequestIdForwardingOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -2262,6 +2350,7 @@ function testRequestIdForwarding(o: TestRequestIdForwardingOptions): void {
 
       const tf = async(): Promise<void> => {
         const e: object = {
+          ...o.env,
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
         }
 
@@ -2301,6 +2390,9 @@ void test.suite("oauth server", async() => {
   let ot = ""
   let wt = ""
 
+  // The wrapped token is accepted only by servers with the base URL of its issuer.
+  const wu = "http://mcp.example/"
+
   await (async() => {
     const f = async(t: test.TestContext): Promise<void> => {
       const [hs, ha] = await setupHttp(t)
@@ -2312,6 +2404,7 @@ void test.suite("oauth server", async() => {
       const tf = async(): Promise<void> => {
         const e: object = {
           DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
+          DOCSPACE_SERVER_BASE_URL: wu,
         }
 
         const a = await setup(t, e)
@@ -2729,6 +2822,90 @@ void test.suite("oauth server", async() => {
       })
     })
 
+    void test.suite("resource", () => {
+      void test("rejects foreign resources", async(t) => {
+        const a = await setup(t, {})
+
+        for (const v of foreignResources) {
+          const res = await requestAuthorize(a, "http://localhost:8030", [resolveResource(a, v)])
+          await checkError(res, "invalid_target")
+        }
+      })
+
+      void test("rejects a foreign resource next to an own one", async(t) => {
+        const a = await setup(t, {})
+        const v = [resolveResource(a, "/mcp"), "https://attacker.example/mcp"]
+        const res = await requestAuthorize(a, "http://localhost:8030", v)
+        await checkError(res, "invalid_target")
+      })
+
+      void test("accepts own resources without forwarding them to upstream", async(t) => {
+        const a = await setup(t, {})
+
+        for (const v of ownResources) {
+          const res = await requestAuthorize(a, "http://localhost:8030", [resolveResource(a, v)])
+          assert.equal(res.status, 302, v)
+
+          const l = parseFetchLocation(res)
+          assert.ok(l.err === undefined)
+          assert.ok(!l.v.searchParams.has("resource"))
+        }
+      })
+
+      void test("accepts a resource with uppercase scheme and host", async(t) => {
+        const e: object = {
+          DOCSPACE_SERVER_BASE_URL: "https://mcp.example.com/",
+        }
+
+        const a = await setup(t, e)
+        const res = await requestAuthorize(a, "http://localhost:8030", ["HTTPS://MCP.Example.com/mcp"])
+        assert.equal(res.status, 302)
+      })
+    })
+
+    void test.suite("redirect_uri", () => {
+      void test("rejects unsafe redirect URIs", async(t) => {
+        const a = await setup(t, {})
+
+        const ta: string[] = [
+          "invalid",
+          "javascript:alert(1)",
+          "data:text/html,xxx",
+          "vbscript:msgbox(1)",
+          "file:///callback",
+          "blob:https://client.example/callback",
+          "ftp://client.example/callback",
+          "ws://client.example/callback",
+          "wss://client.example/callback",
+          "http://attacker.example/callback",
+          "http://127.0.0.1.attacker.example/callback",
+          "http://localhost.attacker.example/callback",
+        ]
+
+        for (const v of ta) {
+          const res = await requestAuthorize(a, v, [])
+          await checkError(res, "invalid_request")
+        }
+      })
+
+      void test("accepts HTTPS, loopback and private-use scheme redirect URIs", async(t) => {
+        const a = await setup(t, {})
+
+        const ta: string[] = [
+          "https://client.example/callback",
+          "http://localhost:8030/callback",
+          "http://127.0.0.1:8030/callback",
+          "http://[::1]:8030/callback",
+          "cursor://anysphere.cursor-mcp/oauth/callback",
+        ]
+
+        for (const v of ta) {
+          const res = await requestAuthorize(a, v, [])
+          assert.equal(res.status, 302, v)
+        }
+      })
+    })
+
     void test.suite("state token signature algorithm", () => {
       void test("signs state token with HS256 algorithm by default", async(t) => {
         const e: object = {
@@ -2982,6 +3159,33 @@ void test.suite("oauth server", async() => {
 
         assert.deepEqual(ab.v, eb)
       })
+
+      void test("returns error when state token contains an unsafe redirect URI", async(t) => {
+        const a = await setup(t, {})
+
+        const u = r.safeNew(URL, "/oauth/callback", `http://[${a.address}]:${a.port}/`)
+        assert.ok(u.err === undefined)
+
+        const iat = Math.floor(Date.now() / 1000)
+
+        const s = jwt.sign({iat, nbf: iat, redirect_uri: "http://attacker.example/callback"}, "yyy")
+
+        const q = new URLSearchParams()
+
+        q.set("code", "vvv")
+        q.set("state", s)
+
+        u.v.search = q.toString()
+
+        const i: RequestInit = {
+          redirect: "manual",
+        }
+
+        const res = await r.safeAsync(fetch, u.v, i)
+        assert.ok(res.err === undefined)
+
+        await checkError(res.v, "invalid_request")
+      })
     })
 
     void test.suite("redirect", () => {
@@ -3108,7 +3312,9 @@ void test.suite("oauth server", async() => {
       TestRequestIdForwardingOptions
 
     const o: Options = {
-      env: {},
+      env: {
+        DOCSPACE_SERVER_BASE_URL: wu,
+      },
       method: "POST",
       path: "/oauth/introspect",
       allowed: "POST",
@@ -3172,47 +3378,10 @@ void test.suite("oauth server", async() => {
         assert.deepEqual(ab.v, eb)
       })
 
-      void test("returns error when token is invalid", async(t) => {
-        const a = await setup(t, {})
-
-        const u = r.safeNew(URL, "/oauth/introspect", `http://[${a.address}]:${a.port}/`)
-        assert.ok(u.err === undefined)
-
-        const f = new URLSearchParams()
-
-        f.set("token", "zzz")
-
-        const i: RequestInit = {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/x-www-form-urlencoded",
-          },
-          body: f.toString(),
-        }
-
-        const fetch = withAuth(globalThis.fetch)
-
-        const res = await r.safeAsync(fetch, u.v, i)
-        assert.ok(res.err === undefined)
-
-        assert.ok(res.v.status === 400)
-
-        const ab = await readFetchJson(res.v)
-        assert.ok(ab.err === undefined)
-
-        const eb: object = {
-          error: "invalid_token",
-          error_description: "Verifying token\n" +
-            "\tVerifying token\n" +
-            "\t\tjwt malformed",
-        }
-
-        assert.deepEqual(ab.v, eb)
-      })
-
       void test("returns error when upstream is unreachable", async(t) => {
         const e: object = {
           DOCSPACE_OAUTH_BASE_URL: "http://localhost:8020/",
+          DOCSPACE_SERVER_BASE_URL: wu,
         }
 
         const a = await setup(t, e)
@@ -3280,6 +3449,7 @@ void test.suite("oauth server", async() => {
         const tf = async(): Promise<void> => {
           const e: object = {
             DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`,
+            DOCSPACE_SERVER_BASE_URL: wu,
           }
 
           const a = await setup(t, e)
@@ -3443,6 +3613,52 @@ void test.suite("oauth server", async() => {
         }
 
         await Promise.race([hp, tf()])
+      })
+
+      void test("returns inactive status for invalid tokens", async(t) => {
+        const e: object = {
+          DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM: "HS256",
+          DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY: "secret",
+          DOCSPACE_SERVER_BASE_URL: wu,
+        }
+
+        const a = await setup(t, e)
+
+        const now = Math.floor(Date.now() / 1000)
+
+        const p: object = {
+          exp: now + 3600,
+          nbf: now,
+          iat: now,
+          hdr: {alg: "HS256", typ: "JWT"},
+          pld: {},
+          sgn: "xxx",
+        }
+
+        const ta: [string, string][] = [
+          ["malformed", "zzz"],
+          ["no audience", jwt.sign(p, "secret")],
+          ["foreign audience", jwt.sign({...p, aud: "https://other.example"}, "secret")],
+          ["invalid signature", jwt.sign({...p, aud: new URL(wu).origin}, "other")],
+        ]
+
+        for (const [n, v] of ta) {
+          const i: RequestInit = {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/x-www-form-urlencoded",
+            },
+            body: new URLSearchParams({token: v}).toString(),
+          }
+
+          const u = new URL("/oauth/introspect", `http://[${a.address}]:${a.port}/`)
+          const res = await withAuth(globalThis.fetch)(u, i)
+          assert.equal(res.status, 200, n)
+
+          const b = await readFetchJson(res)
+          assert.ok(b.err === undefined)
+          assert.deepEqual(b.v, {active: false}, n)
+        }
       })
 
       void test("returns active from upstream", async(t) => {
@@ -4385,6 +4601,63 @@ void test.suite("oauth server", async() => {
 
         await Promise.race([hp, tf()])
       })
+    })
+
+    void test.suite("resource", () => {
+      const ta: Record<string, string>[] = [
+        {grant_type: "authorization_code", code: "vvv"},
+        {grant_type: "refresh_token", refresh_token: "zzz"},
+      ]
+
+      const e: object = {
+        DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_CAPACITY: 0,
+      }
+
+      for (const tt of ta) {
+        void test(`rejects foreign resources for ${tt.grant_type} without calling upstream`, async(t) => {
+          const [hs, ha] = await setupHttp(t)
+
+          let calls = 0
+          hs.on("request", (_, res) => {
+            calls += 1
+            res.end()
+          })
+
+          const a = await setup(t, {...e, DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`})
+
+          for (const v of foreignResources) {
+            const res = await requestToken(a, tt, [resolveResource(a, v)])
+            await checkError(res, "invalid_target")
+          }
+
+          const res = await requestToken(a, tt, [resolveResource(a, "/mcp"), "https://attacker.example/mcp"])
+          await checkError(res, "invalid_target")
+
+          assert.equal(calls, 0)
+        })
+
+        void test(`accepts own resources for ${tt.grant_type}`, async(t) => {
+          const [hs, ha] = await setupHttp(t)
+
+          hs.on("request", (req, res) => {
+            void sendAccessToken(req, res)
+          })
+
+          const a = await setup(t, {...e, DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`})
+
+          for (const v of ownResources) {
+            const res = await requestToken(a, tt, [resolveResource(a, v)])
+            assert.equal(res.status, 200, v)
+
+            const b = await readFetchJson(res)
+            assert.ok(b.err === undefined)
+            assert.ok(b.v && typeof b.v === "object")
+            assert.ok("access_token" in b.v && typeof b.v.access_token === "string")
+
+            checkJwtPayload(b.v.access_token, {aud: `http://[${a.address}]:${a.port}`})
+          }
+        })
+      }
     })
 
     void test.suite("upstream request parameters", () => {

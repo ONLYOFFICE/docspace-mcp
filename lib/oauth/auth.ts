@@ -19,6 +19,9 @@ export const AuthTokenPayloadSchema = z.object({
   exp: z.number().optional(),
   nbf: z.number(),
   iat: z.number(),
+  // Tokens issued before the audience was added must still be decoded, so that
+  // they can be revoked and are rejected as OAuth tokens.
+  aud: z.string().optional(),
   hdr: JwsHeaderSchema,
   pld: JwtClaimsSchema,
   sgn: z.string(),
@@ -30,6 +33,7 @@ export type AuthTokensConfig = {
   algorithm: AuthTokensAlgorithm
   ttl: number
   secretKey: string
+  audience: string
 }
 
 export type AuthTokensAlgorithm = "HS256" | "HS384" | "HS512" | ""
@@ -38,6 +42,7 @@ export class AuthTokens {
   private algorithm: AuthTokensAlgorithm
   private ttl: number
   private secretKey: string
+  private audience: string
 
   constructor(config: AuthTokensConfig) {
     if (!config.algorithm || !config.secretKey) {
@@ -49,6 +54,7 @@ export class AuthTokens {
     }
 
     this.ttl = config.ttl
+    this.audience = config.audience
   }
 
   verify(t: string): r.Result<[string, AuthTokenPayload], Error> {
@@ -62,6 +68,7 @@ export class AuthTokens {
 
     const vo: jwt.VerifyOptions = {
       algorithms: [alg],
+      audience: this.audience,
       complete: true,
     }
 
@@ -168,6 +175,7 @@ export class AuthTokens {
       exp,
       nbf,
       iat,
+      aud: this.audience,
       hdr: jw.header,
       pld: jw.payload,
       sgn: jw.signature,

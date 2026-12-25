@@ -402,6 +402,12 @@ fragments.
 This option is required if [`DOCSPACE_TRANSPORT`] is set to `sse`,
 `streamable-http`, or `http` and [`DOCSPACE_OAUTH_BASE_URL`] is set.
 
+With OAuth, the origin of this URL must match the public address that MCP
+clients connect to, and the endpoints must be served at the root of that origin:
+a path prefix is not supported. The server accepts only this origin and its
+`/mcp` and `/sse` endpoints as a resource, and rejects authorization and token
+requests for any other resource with the `invalid_target` error.
+
 | | |
 |---|---|
 | **Type** | url |

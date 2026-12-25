@@ -5069,7 +5069,7 @@ void test.suite("oauth server", async() => {
       const redirect = "http://localhost:8030"
       const pkce = {code_challenge: challenge, code_challenge_method: "S256"}
 
-      const setupPublic = async(t: test.TestContext): Promise<[net.AddressInfo, Record<string, string>[]]> => {
+      const setupPublic = async(t: test.TestContext, e: object = {}): Promise<[net.AddressInfo, Record<string, string>[]]> => {
         const [hs, ha] = await setupHttp(t)
 
         const calls: Record<string, string>[] = []
@@ -5087,6 +5087,7 @@ void test.suite("oauth server", async() => {
           DOCSPACE_OAUTH_CLIENT_ID: "xxx",
           DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
           DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_CAPACITY: 0,
+          ...e,
         })
 
         return [a, calls]
@@ -5140,6 +5141,20 @@ void test.suite("oauth server", async() => {
         const code = await requestCode(a)
 
         const res = await exchange(a, {code, redirect_uri: redirect, client_secret: "yyy"})
+        assert.equal(res.status, 200)
+        assert.equal(calls.length, 1)
+      })
+
+      void test("requires PKCE from a client with an empty secret", async(t) => {
+        const [a, calls] = await setupPublic(t, {DOCSPACE_OAUTH_CLIENT_ID: "", DOCSPACE_OAUTH_CLIENT_SECRET: ""})
+        const plain = await requestCode(a)
+        const code = await requestCode(a, {query: pkce})
+
+        let res = await exchange(a, {code: plain, redirect_uri: redirect, client_secret: ""})
+        await checkError(res, "invalid_grant")
+        assert.deepEqual(calls, [])
+
+        res = await exchange(a, {code, code_verifier: verifier, client_secret: ""})
         assert.equal(res.status, 200)
         assert.equal(calls.length, 1)
       })

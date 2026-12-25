@@ -1397,7 +1397,7 @@ function auth(o: AuthOptions): express.Handler {
     req[authKey] = {
       clientId: b.data.client_id,
       clientSecret: b.data.client_secret,
-      authenticated: true,
+      authenticated: b.data.client_secret !== "",
     }
     next()
   }

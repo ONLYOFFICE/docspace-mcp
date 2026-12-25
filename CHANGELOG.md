@@ -89,6 +89,10 @@ Changelog] format and adhering to [Semantic Versioning].
   contained the ONLYOFFICE Apps authorization codes, and anyone with access to it
   could use a code that was not exchanged yet to obtain the tokens of the user
   ([fa176af]).
+- Use PKCE between this server and ONLYOFFICE Apps, so that an ONLYOFFICE Apps
+  authorization code works only in the sign-in it was issued for. Before, an
+  attacker who obtained a code that was not exchanged yet could use it in their
+  own sign-in and receive the tokens of the user ([27654dc]).
 - Issue OAuth access tokens with the server as the audience and accept only
   tokens with this audience ([0257f13]).
 
@@ -671,6 +675,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
 [65f959a]: https://github.com/onlyoffice/docspace-mcp/commit/65f959af74f410e44d5ce031aceccc2f658ac17e/
+[27654dc]: https://github.com/onlyoffice/docspace-mcp/commit/27654dcf0249e8692ab02b56f6dfc45f82672f44/
 [ceadba7]: https://github.com/onlyoffice/docspace-mcp/commit/ceadba7dce84f6863c6522c992dbd9b868cbfbd4/
 [fa176af]: https://github.com/onlyoffice/docspace-mcp/commit/fa176af3593d6ca6f2a8c0fd64cc9d7047b1155d/
 [486b273]: https://github.com/onlyoffice/docspace-mcp/commit/486b2731d0ddf4b6580c393ab5eddd2bb064410a/

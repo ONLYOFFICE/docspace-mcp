@@ -3,13 +3,12 @@
  * @mergeModuleWith oauth
  */
 
-import crypto from "node:crypto"
 import jwt from "jsonwebtoken"
 import * as z from "zod"
 import * as r from "../util/result.ts"
 import type {SealPurpose} from "./sealer.ts"
 import {isSealed} from "./sealer.ts"
-import {JwsHeaderSchema, JwtClaimsSchema} from "./shared.ts"
+import {JwsHeaderSchema, JwtClaimsSchema, sha256} from "./shared.ts"
 
 export class InvalidAuthTokenError extends Error {
   constructor(...args: ConstructorParameters<typeof Error>) {
@@ -182,7 +181,7 @@ export class AuthTokens {
   }
 
   private seal(purpose: SealPurpose, t: string, clientId: string): string {
-    const s: SealedToken = {tkn: t, client_id_hash: hashClientId(clientId)}
+    const s: SealedToken = {tkn: t, client_id_hash: sha256(clientId)}
     return this.sealer.seal(purpose, JSON.stringify(s))
   }
 
@@ -192,7 +191,7 @@ export class AuthTokens {
       return s
     }
 
-    if (s.v.client_id_hash !== hashClientId(clientId)) {
+    if (s.v.client_id_hash !== sha256(clientId)) {
       return r.error(new TokenClientMismatchError("Client ID mismatch"))
     }
 
@@ -295,10 +294,6 @@ export class AuthTokens {
 
     return r.ok([tt.v, tp])
   }
-}
-
-function hashClientId(clientId: string): string {
-  return crypto.createHash("sha256").update(clientId).digest("base64url")
 }
 
 function base64url(v: unknown): string {

@@ -41,7 +41,7 @@ import {
   RegisterRequestSchema,
   RevokeRequestSchema,
   TokenRequestSchema,
-  hashClientId,
+  sha256,
 } from "./shared.ts"
 import type {State} from "./state.ts"
 import {InvalidStateTokenError} from "./state.ts"
@@ -665,7 +665,7 @@ export class Server {
 
     // Checked here as well so that the user does not approve a request that cannot
     // be completed.
-    const se = this.encodeState(iq.data, iq.data.redirect_uri, hashToken(""))
+    const se = this.encodeState(iq.data, iq.data.redirect_uri, sha256(""))
     if (se.err) {
       rejectState(res, se.err)
       return
@@ -768,7 +768,7 @@ export class Server {
 
     const v = randomToken()
 
-    const h = hashToken(v)
+    const h = sha256(v)
 
     const se = this.encodeState(ib.data, ib.data.redirect_uri, h)
     if (se.err) {
@@ -888,7 +888,7 @@ export class Server {
     // send the resulting ONLYOFFICE Apps link to a victim.
     const cn = `${this.consentCookie}-${sd.v.consent}`
     const v = readCookie(req, cn)
-    if (!v || hashToken(v) !== sd.v.consent) {
+    if (!v || sha256(v) !== sd.v.consent) {
       const err = new Error("Authorization was not approved in this browser, start connecting again")
       const er: ErrorResponse = {
         error: "invalid_request",
@@ -1285,7 +1285,7 @@ export class Server {
     const st: State = {
       consent,
       // The client ID contains all registered redirect URIs and is too long.
-      client_id_hash: hashClientId(o.client_id),
+      client_id_hash: sha256(o.client_id),
       registered: isRegistered(o.client_id),
       redirect_uri: redirectUri,
     }
@@ -1426,10 +1426,6 @@ function invalidGrant(res: express.Response, err: Error): void {
 
 function randomToken(): string {
   return crypto.randomBytes(32).toString("base64url")
-}
-
-function hashToken(t: string): string {
-  return crypto.createHash("sha256").update(t).digest("base64url")
 }
 
 function readCookie(req: express.Request, name: string): string | undefined {

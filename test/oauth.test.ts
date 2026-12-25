@@ -5159,6 +5159,29 @@ void test.suite("oauth server", async() => {
         assert.equal(calls.length, 1)
       })
 
+      void test("checks the format of the verifier", async(t) => {
+        const [a, calls] = await setupPublic(t)
+
+        const request = async(v: string): Promise<Response> => {
+          const c = crypto.createHash("sha256").update(v).digest("base64url")
+          const code = await requestCode(a, {query: {...pkce, code_challenge: c}})
+          return await exchange(a, {code, code_verifier: v})
+        }
+
+        for (const v of ["", "a".repeat(42), "a".repeat(129), `${"a".repeat(43)}+`, `${"a".repeat(43)}\n`]) {
+          await checkError(await request(v), "invalid_request")
+        }
+
+        assert.deepEqual(calls, [])
+
+        for (const v of ["a".repeat(43), "aZ09-._~".repeat(16)]) {
+          const res = await request(v)
+          assert.equal(res.status, 200, v)
+        }
+
+        assert.equal(calls.length, 2)
+      })
+
       void test("rejects an expired code", (t) => {
         t.mock.timers.enable({apis: ["Date"], now: 1})
 

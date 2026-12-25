@@ -19,6 +19,7 @@ void test.suite("invalid configuration", () => {
     ["transport", {DOCSPACE_TRANSPORT: "streamable_http"}, "DOCSPACE_TRANSPORT"],
     ["internal without transport", {DOCSPACE_INTERNAL: "1", DOCSPACE_TRANSPORT: "", DOCSPACE_PORT: "abc"}, "DOCSPACE_PORT"],
     ["internal with stdio", {DOCSPACE_INTERNAL: "yes", DOCSPACE_TRANSPORT: "stdio", DOCSPACE_PORT: "abc"}, "DOCSPACE_PORT"],
+    ["unknown internal value", {DOCSPACE_INTERNAL: "on", DOCSPACE_TRANSPORT: ""}, "DOCSPACE_INTERNAL"],
   ]
 
   for (const [name, e, option] of ta) {

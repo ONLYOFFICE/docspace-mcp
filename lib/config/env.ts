@@ -21,8 +21,8 @@ export type Env = z.infer<typeof EnvSchema>
  */
 export function isStdio(env: NodeJS.ProcessEnv): boolean {
   // The internal mode always runs on streamable-http.
-  const i = z.string().transform(zod.envBoolean()).safeParse(env[`${envPrefix}INTERNAL`])
-  if (i.data) {
+  const i = z.string().transform(zod.envBoolean()).safeParse(env[`${envPrefix}INTERNAL`] ?? "")
+  if (!i.success || i.data) {
     return false
   }
 

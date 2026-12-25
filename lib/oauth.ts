@@ -4,6 +4,7 @@
 
 export * from "./oauth/auth.ts"
 export * from "./oauth/client.ts"
+export * from "./oauth/consent.ts"
 export * from "./oauth/handler.ts"
 export * from "./oauth/resource.ts"
 export * from "./oauth/server.ts"

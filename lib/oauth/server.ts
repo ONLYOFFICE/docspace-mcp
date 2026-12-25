@@ -3,6 +3,7 @@
  * @mergeModuleWith oauth
  */
 
+import crypto from "node:crypto"
 import express from "express"
 import * as errors from "../util/errors.ts"
 import * as utilExpress from "../util/express.ts"
@@ -10,6 +11,8 @@ import * as r from "../util/result.ts"
 import type {AuthTokenPayload} from "./auth.ts"
 import {InvalidAuthTokenError} from "./auth.ts"
 import type {ClientResponse, ClientRevokeRequest, ClientTokenRequest} from "./client.ts"
+import type {ConsentPageOptions} from "./consent.ts"
+import {consentPage, consentPageHeaders, deniedPage} from "./consent.ts"
 import {proxyError} from "./internal.ts"
 import {checkRedirectUri, checkResource, resourceIdentifier} from "./resource.ts"
 import type {
@@ -29,6 +32,7 @@ import {
   AuthorizeResponseSchema,
   ClientCredentialsSchema,
   ClientPasswordSchema,
+  ConsentRequestSchema,
   IntrospectRequestSchema,
   PartialClientCredentialsSchema,
   RevokeRequestSchema,
@@ -60,6 +64,7 @@ export type ServerConfig = {
   revokeRateLimitWindow: number
   tokenRateLimitCapacity: number
   tokenRateLimitWindow: number
+  stateTokenTtl: number
   logger: ServerLogger
   client: ServerClient
   authTokens: ServerAuthTokens
@@ -119,10 +124,16 @@ export class Server {
   private issuer: string
   private authorizeUrl: string
   private callbackUrl: string
+  private consentUrl: string
   private introspectUrl: string
   private registerUrl: string
   private revokeUrl: string
   private tokenUrl: string
+
+  private cookieOptions: express.CookieOptions
+  private consentCookieOptions: express.CookieOptions
+  private csrfCookie: string
+  private consentCookie: string
 
   constructor(config: ServerConfig) {
     this.clientId = config.clientId
@@ -167,6 +178,11 @@ export class Server {
       throw new Error("Creating callback URL", {cause: pc.err})
     }
 
+    const ps = r.safeNew(URL, "/oauth/consent", config.baseUrl)
+    if (ps.err) {
+      throw new Error("Creating consent URL", {cause: ps.err})
+    }
+
     const pi = r.safeNew(URL, "/oauth/introspect", config.baseUrl)
     if (pi.err) {
       throw new Error("Creating introspect URL", {cause: pi.err})
@@ -190,10 +206,33 @@ export class Server {
     this.issuer = pb.v
     this.authorizeUrl = pa.v.href
     this.callbackUrl = pc.v.href
+    this.consentUrl = ps.v.href
     this.introspectUrl = pi.v.href
     this.registerUrl = pg.v.href
     this.revokeUrl = pv.v.href
     this.tokenUrl = pt.v.href
+
+    // Browsers accept the __Host- prefix and the Secure attribute only over
+    // HTTPS, and the server may run over HTTP on a local machine.
+    const secure = ps.v.protocol === "https:"
+
+    let prefix = ""
+    if (secure) {
+      prefix = "__Host-"
+    }
+
+    this.cookieOptions = {
+      httpOnly: true,
+      path: "/",
+      sameSite: "lax",
+      secure,
+    }
+    this.consentCookieOptions = {...this.cookieOptions}
+    if (config.stateTokenTtl) {
+      this.consentCookieOptions.maxAge = config.stateTokenTtl
+    }
+    this.csrfCookie = `${prefix}docspace-mcp-csrf`
+    this.consentCookie = `${prefix}docspace-mcp-consent`
   }
 
   router(): express.Router {
@@ -251,8 +290,6 @@ export class Server {
         }
 
         if (
-          this.authorizeRateLimitCapacity &&
-          this.authorizeRateLimitWindow ||
           this.callbackRateLimitCapacity &&
           this.callbackRateLimitWindow ||
           this.introspectRateLimitCapacity &&
@@ -328,8 +365,8 @@ export class Server {
       r.use(express.urlencoded({extended: true}))
 
       allowedHostnames(r)
-      corsOauth(r)
 
+      // The consent page must not be readable by other sites.
       r.use("/authorize", (() => {
         const r = express.Router()
 
@@ -346,6 +383,25 @@ export class Server {
 
         return r
       })())
+
+      r.use("/consent", (() => {
+        const r = express.Router()
+
+        const go: GuardOptions = {
+          methods: ["POST"],
+          types: ["application/x-www-form-urlencoded"],
+          capacity: this.authorizeRateLimitCapacity,
+          window: this.authorizeRateLimitWindow,
+        }
+
+        guard(r, go)
+
+        r.use(this.handleConsent.bind(this))
+
+        return r
+      })())
+
+      corsOauth(r)
 
       r.use("/callback", (() => {
         const r = express.Router()
@@ -560,12 +616,100 @@ export class Server {
       return
     }
 
-    const st: State = {
-      redirect_uri: iq.data.redirect_uri,
+    // The token is reused so that pages opened in several tabs stay valid.
+    let csrf = readCookie(req, this.csrfCookie)
+    if (!csrf) {
+      csrf = randomToken()
+      res.cookie(this.csrfCookie, csrf, this.cookieOptions)
     }
 
-    if (iq.data.state) {
-      st.state = iq.data.state
+    const po: ConsentPageOptions = {
+      action: this.consentUrl,
+      clientId: iq.data.client_id,
+      redirectUri: iq.data.redirect_uri,
+      state: iq.data.state ?? "",
+      csrf,
+    }
+
+    res.set(consentPageHeaders)
+    res.send(consentPage(po))
+  }
+
+  /**
+   * {@link https://modelcontextprotocol.io/specification/draft/basic/security_best_practices#confused-deputy-problem | MCP Reference}
+   */
+  private handleConsent(req: express.Request, res: express.Response): void {
+    const ib = ConsentRequestSchema.safeParse(req.body)
+    if (!ib.success) {
+      const err = new Error("Parsing body", {cause: ib.error})
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return
+    }
+
+    const cu = checkRedirectUri(ib.data.redirect_uri)
+    if (cu.err) {
+      const err = new Error("Checking redirect URI", {cause: cu.err})
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return
+    }
+
+    if (ib.data.decision === "deny") {
+      res.set(consentPageHeaders)
+      res.send(deniedPage())
+      return
+    }
+
+    const csrf = readCookie(req, this.csrfCookie)
+    if (!csrf) {
+      const err = new Error("Consent form does not belong to this browser, start connecting again")
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(403)
+      res.json(er)
+      return
+    }
+
+    // Pages opened at the same time on a first visit get different tokens, and
+    // the browser keeps only the last one. The mismatch may also come from
+    // another site, so the user has to decide again.
+    if (csrf !== ib.data.csrf) {
+      const po: ConsentPageOptions = {
+        action: this.consentUrl,
+        clientId: ib.data.client_id,
+        redirectUri: ib.data.redirect_uri,
+        state: ib.data.state ?? "",
+        csrf,
+        retry: true,
+      }
+      res.status(403)
+      res.set(consentPageHeaders)
+      res.send(consentPage(po))
+      return
+    }
+
+    const v = randomToken()
+
+    const h = hashToken(v)
+
+    const st: State = {
+      consent: h,
+      redirect_uri: ib.data.redirect_uri,
+    }
+
+    if (ib.data.state) {
+      st.state = ib.data.state
     }
 
     const se = this.stateTokens.encode(st)
@@ -582,7 +726,7 @@ export class Server {
 
     const ao: AuthorizeRequest = {
       response_type: "code",
-      client_id: iq.data.client_id,
+      client_id: ib.data.client_id,
       redirect_uri: this.callbackUrl,
       state: se.v,
     }
@@ -596,7 +740,10 @@ export class Server {
       return
     }
 
-    res.redirect(ca.v.href)
+    // Each sign-in has its own cookie so that parallel ones do not overwrite
+    // each other.
+    res.cookie(`${this.consentCookie}-${h}`, v, this.consentCookieOptions)
+    res.redirect(303, ca.v.href)
   }
 
   /**
@@ -651,7 +798,7 @@ export class Server {
       return
     }
 
-    // The state may be unsigned or issued before redirect URIs were checked.
+    // The state may be unsigned.
     const cu = checkRedirectUri(sd.v.redirect_uri)
     if (cu.err) {
       const err = new Error("Checking redirect URI", {cause: cu.err})
@@ -663,6 +810,23 @@ export class Server {
       res.json(er)
       return
     }
+
+    // Without this check, an attacker could approve the request themselves and
+    // send the resulting ONLYOFFICE Apps link to a victim.
+    const cn = `${this.consentCookie}-${sd.v.consent}`
+    const v = readCookie(req, cn)
+    if (!v || hashToken(v) !== sd.v.consent) {
+      const err = new Error("Authorization was not approved in this browser, start connecting again")
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(403)
+      res.json(er)
+      return
+    }
+
+    res.clearCookie(cn, this.cookieOptions)
 
     const oq: AuthorizeResponse = {
       code: iq.data.code,
@@ -967,6 +1131,23 @@ export class Server {
     }
 
     return true
+  }
+}
+
+function randomToken(): string {
+  return crypto.randomBytes(32).toString("base64url")
+}
+
+function hashToken(t: string): string {
+  return crypto.createHash("sha256").update(t).digest("base64url")
+}
+
+function readCookie(req: express.Request, name: string): string | undefined {
+  for (const c of (req.headers.cookie ?? "").split(";")) {
+    const [k, v] = c.trim().split("=", 2)
+    if (k === name && v) {
+      return v
+    }
   }
 }
 

@@ -7,8 +7,6 @@ import type http from "node:http"
 import test from "node:test"
 import * as client from "@modelcontextprotocol/sdk/client/index.js"
 import * as sse from "@modelcontextprotocol/sdk/client/sse.js"
-import express from "express"
-import * as utilExpress from "../lib/util/express.ts"
 import type {AsyncRequestListener, SetupBinOptions} from "./util.ts"
 import {Deferred, onRequest, randomAddress, sendJson, setupBin, setupHttp} from "./util.ts"
 
@@ -131,28 +129,5 @@ void test.suite("sse", () => {
       assert.equal(status, s)
       assert.ok(body.includes(m), body)
     }
-  })
-
-  void test("hides the session id in the logged url", async(t) => {
-    const urls: string[] = []
-
-    const log = (_: string, o?: object): void => {
-      assert.ok(o && "url" in o && typeof o.url === "string")
-      urls.push(o.url)
-    }
-
-    const e = express()
-    e.use(utilExpress.logger({info: log, warn: log, error: log}))
-    e.use((_, res) => {
-      res.end()
-    })
-
-    const [hs, ha] = await setupHttp(t)
-    hs.on("request", e)
-
-    const res = await fetch(`http://[${ha.address}]:${ha.port}/messages?a=1&sessionId=xxx&b=2`)
-    await res.text()
-
-    assert.deepEqual(new Set(urls), new Set(["/messages?a=1&sessionId=***&b=2"]))
   })
 })

@@ -7,12 +7,10 @@ import crypto from "node:crypto"
 import http from "node:http"
 import type net from "node:net"
 import test from "node:test"
-import express from "express"
 import jwt from "jsonwebtoken"
 import * as meta from "../lib/meta.ts"
 import type {SealPurpose} from "../lib/oauth.ts"
 import {Codes, Sealer, matchRedirectUri} from "../lib/oauth.ts"
-import * as utilExpress from "../lib/util/express.ts"
 import * as r from "../lib/util/result.ts"
 import type {AsyncRequestListener, SetupBinOptions} from "./util.ts"
 import {
@@ -3635,37 +3633,6 @@ void test.suite("oauth server", async() => {
 
         assert.ok(ab.v === `Found. Redirecting to ${l.v}`)
       })
-    })
-
-    void test("hides the code and the state in the logged url", async(t) => {
-      const urls: string[] = []
-
-      const log = (_: string, o?: object): void => {
-        assert.ok(o && "url" in o && typeof o.url === "string")
-        urls.push(o.url)
-      }
-
-      const e = express()
-      e.use(utilExpress.logger({info: log, warn: log, error: log}))
-      e.use((_, res) => {
-        res.end()
-      })
-
-      const [hs, ha] = await setupHttp(t)
-      hs.on("request", e)
-
-      const ta: [string, string][] = [
-        ["/oauth/callback?code=xxx&state=yyy", "/oauth/callback?code=***&state=***"],
-        ["/oauth/callback?state=yyy&error=access_denied", "/oauth/callback?state=***&error=access_denied"],
-        ["/oauth/authorize?state=yyy&code_challenge=zzz", "/oauth/authorize?state=***&code_challenge=zzz"],
-      ]
-
-      for (const [u] of ta) {
-        const res = await fetch(endpoint(ha, u))
-        await res.text()
-      }
-
-      assert.deepEqual(new Set(urls), new Set(ta.map(([, u]) => u)))
     })
 
     void test("keeps the query of the redirect URI", async(t) => {

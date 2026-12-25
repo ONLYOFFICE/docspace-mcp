@@ -518,6 +518,45 @@ export async function setupBin(t: test.TestContext, o: SetupBinOptions): Promise
   assert.ok(wp.err === undefined)
 }
 
+export type BinExit = {
+  code: number | null
+  stdout: string
+  stderr: string
+}
+
+export async function runBin(t: test.TestContext, e: Record<string, string>): Promise<BinExit> {
+  // The standard input stays open, otherwise a server on stdio would exit too.
+  const cp = childProcess.spawn("node", ["./bin/onlyoffice-docspace-mcp.js"], {
+    env: {
+      ...stdio.getDefaultEnvironment(),
+      ...e,
+    },
+    stdio: "pipe",
+    timeout: 20000,
+  })
+
+  t.after(() => {
+    cp.kill()
+  })
+
+  let stdout = ""
+  let stderr = ""
+
+  cp.stdout.on("data", (d: Buffer) => {
+    stdout += d.toString()
+  })
+  cp.stderr.on("data", (d: Buffer) => {
+    stderr += d.toString()
+  })
+
+  const code = await new Promise<number | null>((res, rej) => {
+    cp.once("error", rej)
+    cp.once("close", res)
+  })
+
+  return {code, stdout, stderr}
+}
+
 export async function setupHttp(t: test.TestContext): Promise<[http.Server, net.AddressInfo]> {
   const s = new http.Server()
 

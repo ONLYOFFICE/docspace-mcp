@@ -9,7 +9,7 @@ import * as spec from "../lib/config/spec.ts"
 import * as config from "../lib/config.ts"
 import * as r from "../lib/util/result.ts"
 import type {SetupMcpOptions} from "./util.ts"
-import {powerSet, setupMcp} from "./util.ts"
+import {powerSet, runBin, setupMcp} from "./util.ts"
 
 void test.suite("global config", () => {
   void test("declared all env variables", () => {
@@ -50,6 +50,38 @@ void test.suite("global config", () => {
         assert.ok(p.error.issues.some((i) => i.path[0] === k && i.message === m), `${k}=${v}`)
       }
     }
+  })
+
+  void test("parses the transport", () => {
+    const ta: [string | undefined, string][] = [
+      [undefined, "stdio"],
+      ["", "stdio"],
+      ["  ", "stdio"],
+      [" STDIO ", "stdio"],
+      [" http ", "http"],
+      ["SSE", "sse"],
+    ]
+
+    for (const [v, transport] of ta) {
+      const e: Record<string, string> = {
+        DOCSPACE_BASE_URL: "http://localhost/",
+        DOCSPACE_API_KEY: "xxx",
+      }
+      if (v !== undefined) {
+        e.DOCSPACE_TRANSPORT = v
+      }
+
+      const p = config.EnvSchema.safeParse(e)
+      assert.ok(p.success, `"${v}"`)
+      assert.equal(p.data.mcp.transport, transport)
+      assert.equal(config.isStdio(e), transport === "stdio", `"${v}"`)
+    }
+  })
+
+  void test("rejects an unknown transport", () => {
+    const p = config.EnvSchema.safeParse({DOCSPACE_TRANSPORT: "streamable_http"})
+    assert.ok(!p.success)
+    assert.ok(p.error.issues.some((i) => i.path[0] === "DOCSPACE_TRANSPORT"))
   })
 
   void test.suite("validates complex combinations", () => {
@@ -362,6 +394,13 @@ void test.suite("global config", () => {
           }
 
           void test(n, async(t) => {
+            if (tt.DOCSPACE_TRANSPORT && tt.DOCSPACE_TRANSPORT !== "stdio") {
+              const x = await runBin(t, tt)
+              assert.equal(x.code, 1)
+              assert.ok(x.stderr.trimEnd().endsWith(`tcustom: ${c.text}"`), x.stderr)
+              return
+            }
+
             const so: SetupMcpOptions = {
               transport: "stdio",
               host: "",

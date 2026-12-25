@@ -3653,11 +3653,15 @@ void test.suite("oauth server", async() => {
 
     void test("does not encode the query of the redirect URI again", async(t) => {
       const a = await setup(t, {})
-      const p = await approve(a, new URLSearchParams({redirect_uri: "https://app.example/cb?a=a%20b&flag&c=%E4~(d)", state: "sss"}))
 
-      const res = await requestCallback(a, p.state, p.cookie)
-      const l = res.headers.get("Location")
-      assert.ok(l?.startsWith("https://app.example/cb?a=a%20b&flag&c=%E4~(d)&code="), String(l))
+      for (const q of ["?a=a%20b&flag&c=%E4~(d)", "??a=1", "??code=1&?code=2"]) {
+        const uri = `https://app.example/cb${q}`
+        const p = await approve(a, new URLSearchParams({redirect_uri: uri, state: "sss"}))
+
+        const res = await requestCallback(a, p.state, p.cookie)
+        const l = res.headers.get("Location")
+        assert.ok(l?.startsWith(`${uri}&code=mcp-code.`), String(l))
+      }
     })
 
     void test("replaces the response parameters in the query of the redirect URI", async(t) => {

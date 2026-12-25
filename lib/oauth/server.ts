@@ -1372,12 +1372,14 @@ function addQuery(u: URL, params: Record<string, string>): void {
     return
   }
 
+  // Both URLSearchParams and URL.search drop one leading "?", which may belong to
+  // the client.
   const own = u.search.slice(1).split("&").filter((s) => {
-    const [k] = new URLSearchParams(s).keys()
+    const [k] = new URLSearchParams(`?${s}`).keys()
     return k === undefined || !Object.hasOwn(params, k)
   })
 
-  u.search = [...own, q].join("&")
+  u.search = `?${[...own, q].join("&")}`
 }
 
 function invalidGrant(res: express.Response, err: Error): void {

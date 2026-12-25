@@ -20,12 +20,15 @@ const ttl = 5 * 60 * 1000
 const CodePayloadSchema = z.object({
   exp: z.number(),
   code: z.string(),
+  code_verifier: z.string(),
   client_id: z.string(),
   redirect_uri: z.string(),
   code_challenge: z.string().optional(),
 })
 
 export type Code = Omit<z.infer<typeof CodePayloadSchema>, "exp">
+
+export type UpstreamCode = Pick<Code, "code" | "code_verifier">
 
 export type CodeExchange = {
   clientId: string
@@ -40,9 +43,10 @@ export type CodesSealer = {
 }
 
 /**
- * Authorization codes given to clients. The code of ONLYOFFICE Apps is sealed
- * inside together with the request it was issued for. A single use is enforced
- * by ONLYOFFICE Apps, which accepts the inner code only once.
+ * Authorization codes given to clients. The code of ONLYOFFICE Apps and its PKCE
+ * verifier are sealed inside together with the request they were issued for. A
+ * single use is enforced by ONLYOFFICE Apps, which accepts the inner code only
+ * once.
  */
 export class Codes {
   private sealer: CodesSealer
@@ -56,9 +60,9 @@ export class Codes {
   }
 
   /**
-   * Returns the ONLYOFFICE Apps code.
+   * Returns the ONLYOFFICE Apps code and its PKCE verifier.
    */
-  exchange(t: string, e: CodeExchange): r.Result<string, Error> {
+  exchange(t: string, e: CodeExchange): r.Result<UpstreamCode, Error> {
     const s = this.sealer.open("code", t)
     if (s.err) {
       return r.error(new InvalidCodeError("Opening code", {cause: s.err}))
@@ -75,6 +79,11 @@ export class Codes {
     }
 
     const c = p.data
+
+    const u: UpstreamCode = {
+      code: c.code,
+      code_verifier: c.code_verifier,
+    }
 
     if (c.exp <= Date.now()) {
       return r.error(new InvalidCodeError("Code expired"))
@@ -101,7 +110,7 @@ export class Codes {
       if (h !== c.code_challenge) {
         return r.error(new InvalidCodeError("Code verifier mismatch"))
       }
-      return r.ok(c.code)
+      return r.ok(u)
     }
 
     // The challenge may have been removed from the authorization request:
@@ -114,6 +123,6 @@ export class Codes {
       return r.error(new InvalidCodeError("PKCE is required for clients without a secret"))
     }
 
-    return r.ok(c.code)
+    return r.ok(u)
   }
 }

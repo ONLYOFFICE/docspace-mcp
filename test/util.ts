@@ -528,7 +528,7 @@ export async function runBin(t: test.TestContext, e: Record<string, string>): Pr
   // The standard input stays open, otherwise a server on stdio would exit too.
   const cp = childProcess.spawn("node", ["./bin/onlyoffice-docspace-mcp.js"], {
     env: {
-      ...process.env,
+      ...stdio.getDefaultEnvironment(),
       ...e,
     },
     stdio: "pipe",

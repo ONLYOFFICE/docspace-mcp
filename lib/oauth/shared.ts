@@ -84,6 +84,13 @@ export const CodeChallengeSchema = z.string().regex(/^[\w-]{43}$/)
 export const CodeVerifierSchema = z.string().regex(/^[\w.~-]{43,128}$/)
 
 /**
+ * {@link https://www.rfc-editor.org/rfc/rfc6749#section-3.1 | RFC 6749 Reference}
+ */
+function omittable<T extends z.ZodType>(s: T) {
+  return z.union([z.literal("").transform(() => undefined), s]).optional()
+}
+
+/**
  * {@link https://www.rfc-editor.org/rfc/rfc6749#section-4.1.1 | RFC 6749 Reference}
  */
 export const AuthorizeRequestSchema = z.object({
@@ -93,7 +100,7 @@ export const AuthorizeRequestSchema = z.object({
   scope: z.string().optional(),
   state: z.string().optional(),
   resource: ResourceSchema.optional(),
-  code_challenge: CodeChallengeSchema.optional(),
+  code_challenge: omittable(CodeChallengeSchema),
   code_challenge_method: z.string().optional(),
 })
 
@@ -127,8 +134,8 @@ export const RevokeRequestSchema = z.object({
 export const AccessTokenRequestSchema = z.object({
   grant_type: z.literal("authorization_code"),
   code: z.string(),
-  redirect_uri: z.string().optional(),
-  code_verifier: CodeVerifierSchema.optional(),
+  redirect_uri: omittable(z.string()),
+  code_verifier: omittable(CodeVerifierSchema),
   resource: ResourceSchema.optional(),
 })
 

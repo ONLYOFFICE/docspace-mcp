@@ -5168,7 +5168,7 @@ void test.suite("oauth server", async() => {
           return await exchange(a, {code, code_verifier: v})
         }
 
-        for (const v of ["", "a".repeat(42), "a".repeat(129), `${"a".repeat(43)}+`, `${"a".repeat(43)}\n`]) {
+        for (const v of ["a".repeat(42), "a".repeat(129), `${"a".repeat(43)}+`, `${"a".repeat(43)}\n`]) {
           await checkError(await request(v), "invalid_request")
         }
 
@@ -5180,6 +5180,36 @@ void test.suite("oauth server", async() => {
         }
 
         assert.equal(calls.length, 2)
+      })
+
+      void test("treats empty parameters as omitted", async(t) => {
+        const [a, calls] = await setupPublic(t)
+        const code = await requestCode(a, {query: pkce})
+        const plain = await requestCode(a, {query: {code_challenge: "", code_challenge_method: ""}})
+
+        const accepted: Record<string, string>[] = [
+          {code, redirect_uri: "", code_verifier: verifier},
+          {code: plain, redirect_uri: redirect, code_verifier: "", client_secret: "yyy"},
+        ]
+
+        for (const tt of accepted) {
+          const res = await exchange(a, tt)
+          assert.equal(res.status, 200)
+        }
+
+        assert.equal(calls.length, accepted.length)
+
+        const rejected: Record<string, string>[] = [
+          {code, redirect_uri: redirect, code_verifier: ""},
+          {code: plain, redirect_uri: redirect, code_verifier: ""},
+          {code: plain, redirect_uri: "", client_secret: "yyy"},
+        ]
+
+        for (const tt of rejected) {
+          await checkError(await exchange(a, tt), "invalid_grant")
+        }
+
+        assert.equal(calls.length, accepted.length)
       })
 
       void test("rejects an expired code", (t) => {

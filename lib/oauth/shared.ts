@@ -108,7 +108,7 @@ export const ConsentRequestSchema = z.object({
   client_id: z.string(),
   redirect_uri: z.string(),
   state: z.string().optional(),
-  code_challenge: z.union([z.literal(""), CodeChallengeSchema]).optional(),
+  code_challenge: omittable(CodeChallengeSchema),
   csrf: z.string(),
   decision: z.enum(["allow", "deny"]),
 })

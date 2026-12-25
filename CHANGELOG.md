@@ -73,7 +73,10 @@ Changelog] format and adhering to [Semantic Versioning].
   user who connected to it. A resource is accepted when it is the origin of
   [`DOCSPACE_SERVER_BASE_URL`] or its `/mcp` or `/sse` endpoint, so the option
   must match the public address of the server. Requests without `resource` are
-  still accepted and logged as a warning ([0257f13]).
+  still accepted and logged as a warning. This does not protect clients that
+  omit `resource`, for example when a malicious MCP server has no protected
+  resource metadata. Only the client can detect this, by validating the issuer
+  of the authorization server ([0257f13]).
 - Accept only the redirect URIs that the OAuth client registered. They must match
   exactly, except for the port of loopback addresses. Before, any address was
   accepted for any client. Clients with the shared client ID or with their own

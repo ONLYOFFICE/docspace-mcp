@@ -5353,7 +5353,7 @@ void test.suite("oauth server", async() => {
       const redirect = "http://localhost:8030"
       const pkce = {code_challenge: challenge, code_challenge_method: "S256"}
 
-      const setupPublic = async(t: test.TestContext): Promise<[net.AddressInfo, Record<string, string>[]]> => {
+      const setupPublic = async(t: test.TestContext, e: object = {}): Promise<[net.AddressInfo, Record<string, string>[]]> => {
         const [hs, ha] = await setupHttp(t)
 
         const calls: Record<string, string>[] = []
@@ -5371,6 +5371,7 @@ void test.suite("oauth server", async() => {
           DOCSPACE_OAUTH_CLIENT_ID: "xxx",
           DOCSPACE_OAUTH_CLIENT_SECRET: "yyy",
           DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_CAPACITY: 0,
+          ...e,
         })
 
         return [a, calls]
@@ -5426,6 +5427,73 @@ void test.suite("oauth server", async() => {
         const res = await exchange(a, {code, redirect_uri: redirect, client_secret: "yyy"})
         assert.equal(res.status, 200)
         assert.equal(calls.length, 1)
+      })
+
+      void test("requires PKCE from a client with an empty secret", async(t) => {
+        const [a, calls] = await setupPublic(t, {DOCSPACE_OAUTH_CLIENT_ID: "", DOCSPACE_OAUTH_CLIENT_SECRET: ""})
+        const plain = await requestCode(a)
+        const code = await requestCode(a, {query: pkce})
+
+        let res = await exchange(a, {code: plain, redirect_uri: redirect, client_secret: ""})
+        await checkError(res, "invalid_grant")
+        assert.deepEqual(calls, [])
+
+        res = await exchange(a, {code, code_verifier: verifier, client_secret: ""})
+        assert.equal(res.status, 200)
+        assert.equal(calls.length, 1)
+      })
+
+      void test("checks the format of the verifier", async(t) => {
+        const [a, calls] = await setupPublic(t)
+
+        const request = async(v: string): Promise<Response> => {
+          const c = crypto.createHash("sha256").update(v).digest("base64url")
+          const code = await requestCode(a, {query: {...pkce, code_challenge: c}})
+          return await exchange(a, {code, code_verifier: v})
+        }
+
+        for (const v of ["a".repeat(42), "a".repeat(129), `${"a".repeat(43)}+`, `${"a".repeat(43)}\n`]) {
+          await checkError(await request(v), "invalid_request")
+        }
+
+        assert.deepEqual(calls, [])
+
+        for (const v of ["a".repeat(43), "aZ09-._~".repeat(16)]) {
+          const res = await request(v)
+          assert.equal(res.status, 200, v)
+        }
+
+        assert.equal(calls.length, 2)
+      })
+
+      void test("treats empty parameters as omitted", async(t) => {
+        const [a, calls] = await setupPublic(t)
+        const code = await requestCode(a, {query: pkce})
+        const plain = await requestCode(a, {query: {code_challenge: "", code_challenge_method: ""}})
+
+        const accepted: Record<string, string>[] = [
+          {code, redirect_uri: "", code_verifier: verifier},
+          {code: plain, redirect_uri: redirect, code_verifier: "", client_secret: "yyy"},
+        ]
+
+        for (const tt of accepted) {
+          const res = await exchange(a, tt)
+          assert.equal(res.status, 200)
+        }
+
+        assert.equal(calls.length, accepted.length)
+
+        const rejected: Record<string, string>[] = [
+          {code, redirect_uri: redirect, code_verifier: ""},
+          {code: plain, redirect_uri: redirect, code_verifier: ""},
+          {code: plain, redirect_uri: "", client_secret: "yyy"},
+        ]
+
+        for (const tt of rejected) {
+          await checkError(await exchange(a, tt), "invalid_grant")
+        }
+
+        assert.equal(calls.length, accepted.length)
       })
 
       void test("rejects an expired code", (t) => {

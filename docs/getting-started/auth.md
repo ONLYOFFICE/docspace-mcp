@@ -90,9 +90,10 @@ protects the user:
 
 - The client uses its own ONLYOFFICE Apps OAuth application, whose client
   addresses are unknown to the MCP server;
-- The client registered before this check was added and still uses the shared
-  client ID. The MCP server logs a warning about such requests. A future version
-  will reject them.
+- The request uses the shared client ID, which clients received before this check
+  was added. This ID is not secret, so anyone can use it with any address. The
+  MCP server logs a warning about such requests. A future version will reject
+  them.
 
 ## PKCE
 

@@ -83,6 +83,10 @@ Changelog] format and adhering to [Semantic Versioning].
   exactly, except for the port of loopback addresses. Before, any address was
   accepted for any client. Clients with the shared client ID or with their own
   OAuth application are not checked ([7068e31]).
+- Hide the `code` and `state` query parameters in the request log. Before, the log
+  contained the ONLYOFFICE Apps authorization codes, and anyone with access to it
+  could use a code that was not exchanged yet to obtain the tokens of the user
+  ([fa176af]).
 - Issue OAuth access tokens with the server as the audience and accept only
   tokens with this audience ([0257f13]).
 
@@ -665,6 +669,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[fa176af]: https://github.com/onlyoffice/docspace-mcp/commit/fa176af3593d6ca6f2a8c0fd64cc9d7047b1155d/
 [d85c2f2]: https://github.com/onlyoffice/docspace-mcp/commit/d85c2f2c15ac213493aacacf6ae295b5f22d94f8/
 [486b273]: https://github.com/onlyoffice/docspace-mcp/commit/486b2731d0ddf4b6580c393ab5eddd2bb064410a/
 [258daa7]: https://github.com/onlyoffice/docspace-mcp/commit/258daa7c9c7f618da7d2a99cf1e860c89015ef88/

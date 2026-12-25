@@ -7,6 +7,7 @@ import crypto from "node:crypto"
 import * as z from "zod"
 import * as r from "../util/result.ts"
 import type {SealPurpose} from "./sealer.ts"
+import {hashClientId} from "./shared.ts"
 
 export class InvalidCodeError extends Error {
   constructor(...args: ConstructorParameters<typeof Error>) {
@@ -21,7 +22,7 @@ const CodePayloadSchema = z.object({
   exp: z.number(),
   code: z.string(),
   code_verifier: z.string(),
-  client_id: z.string(),
+  client_id_hash: z.string(),
   redirect_uri: z.string(),
   code_challenge: z.string().optional(),
 })
@@ -89,7 +90,7 @@ export class Codes {
       return r.error(new InvalidCodeError("Code expired"))
     }
 
-    if (c.client_id !== e.clientId) {
+    if (c.client_id_hash !== hashClientId(e.clientId)) {
       return r.error(new InvalidCodeError("Client ID mismatch"))
     }
 

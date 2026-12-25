@@ -7,7 +7,7 @@ import type http from "node:http"
 import type net from "node:net"
 import test from "node:test"
 import jwt from "jsonwebtoken"
-import {Codes, Sealer, deriveSecretKey} from "../lib/oauth.ts"
+import {Codes, Sealer, deriveSecretKey, hashClientId} from "../lib/oauth.ts"
 import * as context from "../lib/util/context.ts"
 import {Logger} from "../lib/util/logger.ts"
 import * as utilMcp from "../lib/util/mcp.ts"
@@ -121,7 +121,7 @@ async function login(u: string, c: Claims): Promise<Record<string, string>> {
     },
     body: new URLSearchParams({
       grant_type: "authorization_code",
-      code: codes.encode({code: JSON.stringify(c), code_verifier: "www", client_id: "xxx", redirect_uri: redirect}),
+      code: codes.encode({code: JSON.stringify(c), code_verifier: "www", client_id_hash: hashClientId("xxx"), redirect_uri: redirect}),
       redirect_uri: redirect,
     }),
   })

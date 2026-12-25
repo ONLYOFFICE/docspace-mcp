@@ -11,7 +11,7 @@ import express from "express"
 import jwt from "jsonwebtoken"
 import * as meta from "../lib/meta.ts"
 import type {SealPurpose} from "../lib/oauth.ts"
-import {Codes, Sealer, matchRedirectUri} from "../lib/oauth.ts"
+import {Codes, Sealer, hashClientId, matchRedirectUri} from "../lib/oauth.ts"
 import * as utilExpress from "../lib/util/express.ts"
 import * as r from "../lib/util/result.ts"
 import type {AsyncRequestListener, SetupBinOptions} from "./util.ts"
@@ -4774,6 +4774,49 @@ void test.suite("oauth server", async() => {
       assert.deepEqual(calls.map((c) => [c.client_id, c.client_secret]), Array(3).fill(["xxx", "yyy"]))
     })
 
+    void test("keeps the state short for a client with many redirect URIs", async(t) => {
+      const [a, calls] = await setupUpstream(t)
+      const redirects = [redirect, ...Array.from({length: 19}, (_, i) => `https://app.example/${i}/`.padEnd(95, "a"))]
+      const id = await requestClientId(a, redirects)
+      assert.ok(id.length > 2500)
+
+      const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect, ...pkce}))
+      assert.ok(p.state.length < 1000, `${p.state.length}`)
+
+      const l = parseFetchLocation(await requestCallback(a, p.state, p.cookie))
+      assert.ok(l.err === undefined)
+      const code = l.v.searchParams.get("code")
+      assert.ok(code)
+
+      const f = {grant_type: "authorization_code", client_id: id, code, code_verifier: verifier}
+      assert.equal((await post(a, "/oauth/token", f)).status, 200)
+      assert.equal(calls.length, 1)
+    })
+
+    void test("rejects a redirect URI and a state that are too long for upstream", async(t) => {
+      const a = await setup(t, env)
+      const long = `https://app.example/${"a".repeat(1900)}`
+      const id = await requestClientId(a, [redirect, long])
+
+      const ta: Record<string, string>[] = [
+        {redirect_uri: long},
+        {redirect_uri: redirect, state: "s".repeat(1500)},
+      ]
+
+      for (const tt of ta) {
+        const u = endpoint(a, "/oauth/authorize")
+        u.search = new URLSearchParams({response_type: "code", client_id: id, ...tt}).toString()
+        await checkError(await fetch(u, {redirect: "manual"}), "invalid_request")
+
+        const c = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: redirect}))
+        Object.assign(c.fields, tt)
+        await checkError(await submitConsent(a, c, "allow"), "invalid_request")
+      }
+
+      const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect, state: "s".repeat(1000)}))
+      assert.ok(p.state.length <= 2048)
+    })
+
     void test("rejects a code issued to another client", async(t) => {
       const [a, calls] = await setupUpstream(t)
       const id = await requestClientId(a, [redirect])
@@ -5564,7 +5607,7 @@ void test.suite("oauth server", async() => {
         t.mock.timers.enable({apis: ["Date"], now: 1})
 
         const c = new Codes(new Sealer({secretKey: "zzz", audience: "x"}))
-        const code = c.encode({code: "vvv", code_verifier: "www", client_id: "xxx", redirect_uri: redirect})
+        const code = c.encode({code: "vvv", code_verifier: "www", client_id_hash: hashClientId("xxx"), redirect_uri: redirect})
         const e = {clientId: "xxx", clientAuthenticated: true, redirectUri: redirect, codeVerifier: undefined}
 
         t.mock.timers.tick(5 * 60 * 1000 - 1)

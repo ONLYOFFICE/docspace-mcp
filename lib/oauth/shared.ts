@@ -6,8 +6,8 @@
 import crypto from "node:crypto"
 import * as z from "zod"
 
-export function hashClientId(clientId: string): string {
-  return crypto.createHash("sha256").update(clientId).digest("base64url")
+export function sha256(v: string): string {
+  return crypto.createHash("sha256").update(v).digest("base64url")
 }
 
 /**

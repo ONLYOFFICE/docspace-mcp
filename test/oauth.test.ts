@@ -10,7 +10,7 @@ import test from "node:test"
 import jwt from "jsonwebtoken"
 import * as meta from "../lib/meta.ts"
 import type {SealPurpose} from "../lib/oauth.ts"
-import {Codes, Sealer, hashClientId, matchRedirectUri} from "../lib/oauth.ts"
+import {Codes, Sealer, matchRedirectUri, sha256} from "../lib/oauth.ts"
 import * as r from "../lib/util/result.ts"
 import type {AsyncRequestListener, SetupBinOptions} from "./util.ts"
 import {
@@ -5717,7 +5717,7 @@ void test.suite("oauth server", async() => {
         t.mock.timers.enable({apis: ["Date"], now: 1})
 
         const c = new Codes(new Sealer({secretKey: "zzz", audience: "x"}))
-        const code = c.encode({code: "vvv", code_verifier: "www", client_id_hash: hashClientId("xxx"), redirect_uri: redirect})
+        const code = c.encode({code: "vvv", code_verifier: "www", client_id_hash: sha256("xxx"), redirect_uri: redirect})
         const e = {clientId: "xxx", clientAuthenticated: true, redirectUri: redirect, codeVerifier: undefined}
 
         t.mock.timers.tick(5 * 60 * 1000 - 1)

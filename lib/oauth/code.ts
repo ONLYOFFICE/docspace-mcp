@@ -3,11 +3,10 @@
  * @mergeModuleWith oauth
  */
 
-import crypto from "node:crypto"
 import * as z from "zod"
 import * as r from "../util/result.ts"
 import type {SealPurpose} from "./sealer.ts"
-import {hashClientId} from "./shared.ts"
+import {sha256} from "./shared.ts"
 
 export class InvalidCodeError extends Error {
   constructor(...args: ConstructorParameters<typeof Error>) {
@@ -90,7 +89,7 @@ export class Codes {
       return r.error(new InvalidCodeError("Code expired"))
     }
 
-    if (c.client_id_hash !== hashClientId(e.clientId)) {
+    if (c.client_id_hash !== sha256(e.clientId)) {
       return r.error(new InvalidCodeError("Client ID mismatch"))
     }
 
@@ -107,7 +106,7 @@ export class Codes {
       if (!e.codeVerifier) {
         return r.error(new InvalidCodeError("No code verifier"))
       }
-      const h = crypto.createHash("sha256").update(e.codeVerifier).digest("base64url")
+      const h = sha256(e.codeVerifier)
       if (h !== c.code_challenge) {
         return r.error(new InvalidCodeError("Code verifier mismatch"))
       }

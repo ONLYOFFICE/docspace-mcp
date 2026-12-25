@@ -22,6 +22,10 @@ Changelog] format and adhering to [Semantic Versioning].
 - Fix returning error instead of inactive status from the OAuth introspect
   endpoint when the token is invalid, including tokens issued before this
   version ([4846e85]).
+- Fix accepting base URLs with a scheme other than HTTP or HTTPS in
+  [`DOCSPACE_BASE_URL`], [`DOCSPACE_OAUTH_BASE_URL`],
+  [`DOCSPACE_SERVER_BASE_URL`], the `base_url` query parameter and the
+  `X-Mcp-Base-Url` header ([8e27c54]).
 
 ### Security
 
@@ -587,6 +591,8 @@ There are no noticeable changes in version [3.0.1].
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
 [RFC 8707]: https://www.rfc-editor.org/rfc/rfc8707.html
+[`DOCSPACE_BASE_URL`]: docs/reference/global-configuration.md#docspace_base_url
+[`DOCSPACE_OAUTH_BASE_URL`]: docs/reference/global-configuration.md#docspace_oauth_base_url
 [`DOCSPACE_SERVER_BASE_URL`]: docs/reference/global-configuration.md#docspace_server_base_url
 
 [Unreleased]: https://github.com/onlyoffice/docspace-mcp/compare/v3.5.1...HEAD/
@@ -612,6 +618,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[8e27c54]: https://github.com/onlyoffice/docspace-mcp/commit/8e27c549e87349e7ed554f6a0c94b91d73bca51c/
 [ca7747f]: https://github.com/onlyoffice/docspace-mcp/commit/ca7747f9475685f4e7660cf5b2286c3f5d0525d9/
 [8231c22]: https://github.com/onlyoffice/docspace-mcp/commit/8231c224172321709c7863fd637ae43c1d447b65/
 [4846e85]: https://github.com/onlyoffice/docspace-mcp/commit/4846e85e640f9fae143be7b3467e41a5e9fd410c/

@@ -223,6 +223,13 @@ export function envBaseUrl(): (v: string, c: z.RefinementCtx) => string | never 
       return z.NEVER
     }
 
+    if (r.v.protocol !== "http:" && r.v.protocol !== "https:") {
+      c.addIssue({
+        code: "custom",
+        message: `Expected a URL with HTTP or HTTPS scheme, but got ${v}`,
+      })
+    }
+
     if (r.v.search) {
       c.addIssue({
         code: "custom",

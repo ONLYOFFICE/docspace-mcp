@@ -51,6 +51,9 @@ Changelog] format and adhering to [Semantic Versioning].
   exits with code 1. An unknown value of [`DOCSPACE_TRANSPORT`] is handled in the
   same way. On stdio, the client still gets the reason on a tool call
   ([2b5dd29]).
+- Fix rejecting an empty value and surrounding spaces in [`DOCSPACE_TRANSPORT`].
+  An empty value now means the default, `stdio`
+  ([ef644ae]).
 - Fix accepting base URLs with a scheme other than HTTP or HTTPS in
   [`DOCSPACE_BASE_URL`], [`DOCSPACE_OAUTH_BASE_URL`],
   [`DOCSPACE_SERVER_BASE_URL`], the `base_url` query parameter and the
@@ -684,6 +687,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[ef644ae]: https://github.com/onlyoffice/docspace-mcp/commit/ef644aefd8acc5909ce144d22a02a44bdefd85d1/
 [2b5dd29]: https://github.com/onlyoffice/docspace-mcp/commit/2b5dd29699b50c02c810b730b0942f34ae737cea/
 [86599bf]: https://github.com/onlyoffice/docspace-mcp/commit/86599bf9a62300430d8e79c3ab864bbfad8bf965/
 [65f959a]: https://github.com/onlyoffice/docspace-mcp/commit/65f959af74f410e44d5ce031aceccc2f658ac17e/

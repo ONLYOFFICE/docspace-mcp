@@ -408,6 +408,14 @@ function sealer(a: net.AddressInfo): Sealer {
   return new Sealer({secretKey: "zzz", audience: `http://[${a.address}]:${a.port}`})
 }
 
+function sealedToken(tkn: string, clientId: string): object {
+  return {tkn, client_id_hash: crypto.createHash("sha256").update(clientId).digest("base64url")}
+}
+
+function sealRefresh(s: Sealer, tkn: string, clientId: string): string {
+  return s.seal("refresh", JSON.stringify(sealedToken(tkn, clientId)))
+}
+
 function openSealed(a: net.AddressInfo, p: SealPurpose, t: string): string {
   const v = sealer(a).open(p, t)
   assert.ok(v.err === undefined)
@@ -4814,6 +4822,67 @@ void test.suite("oauth server", async() => {
       assert.deepEqual(calls, [])
     })
 
+    void test("rejects a refresh token issued to another client", async(t) => {
+      const [a, calls] = await setupUpstream(t)
+      const id = await requestClientId(a, [redirect])
+      const other = await requestClientId(a, [redirect])
+      const s = sealRefresh(sealer(a), "www", id)
+
+      for (const tt of [other, "xxx"]) {
+        const f = {grant_type: "refresh_token", client_id: tt, refresh_token: s}
+        await checkError(await post(a, "/oauth/token", f), "invalid_grant")
+      }
+
+      assert.equal(calls.length, 0)
+
+      const res = await post(a, "/oauth/token", {grant_type: "refresh_token", client_id: id, refresh_token: s})
+      assert.equal(res.status, 200)
+      assert.deepEqual(calls.map((c) => c.refresh_token), ["www"])
+    })
+
+    void test("revokes a token only for the client it was issued to", async(t) => {
+      const [a, calls] = await setupUpstream(t)
+      const id = await requestClientId(a, [redirect])
+      const other = await requestClientId(a, [redirect])
+      const code = await requestCode(a, {query: {client_id: id, redirect_uri: redirect, ...pkce}})
+
+      const res = await post(a, "/oauth/token", {grant_type: "authorization_code", client_id: id, code, code_verifier: verifier})
+      assert.equal(res.status, 200)
+      const {access_token: access} = await res.json() as {access_token: string}
+      calls.length = 0
+
+      const refresh = sealRefresh(sealer(a), "www", id)
+
+      for (const token of [access, refresh]) {
+        for (const tt of [other, "xxx"]) {
+          await checkError(await post(a, "/oauth/revoke", {client_id: tt, token}), "invalid_grant")
+        }
+      }
+
+      assert.equal(calls.length, 0)
+
+      for (const token of [access, refresh]) {
+        assert.equal((await post(a, "/oauth/revoke", {client_id: id, token})).status, 200)
+      }
+
+      assert.equal(calls.length, 2)
+      assert.notEqual(calls[0].token, access)
+      assert.equal(calls[1].token, "www")
+    })
+
+    void test("revokes tokens issued before the encryption for any client", async(t) => {
+      const [a, calls] = await setupUpstream(t)
+      const id = await requestClientId(a, [redirect])
+      const ut = jwt.sign({sub: "user"}, "qqq", {algorithm: "HS256"})
+      const [hdr, pld, sgn] = ut.split(".")
+      const parse = (v: string): unknown => JSON.parse(Buffer.from(v, "base64url").toString())
+      const now = Math.floor(Date.now() / 1000)
+      const token = jwt.sign({nbf: now, iat: now, hdr: parse(hdr), pld: parse(pld), sgn}, "zzz")
+
+      assert.equal((await post(a, "/oauth/revoke", {client_id: id, token})).status, 200)
+      assert.deepEqual(calls.map((c) => c.token), [ut])
+    })
+
     void test("still accepts the shared client ID with any redirect URI", async(t) => {
       const a = await setup(t, env)
 
@@ -5616,7 +5685,7 @@ void test.suite("oauth server", async() => {
         })
 
         const a = await setup(t, {DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`})
-        const s = sealer(a).seal("refresh", "www")
+        const s = sealRefresh(sealer(a), "www", "xxx")
 
         const res = await requestToken(a, {grant_type: "refresh_token", refresh_token: s}, [])
         assert.equal(res.status, 200)
@@ -5635,9 +5704,10 @@ void test.suite("oauth server", async() => {
         const a = await setup(t, {})
 
         const ta: string[] = [
-          new Sealer({secretKey: "zzz", audience: "https://attacker.example"}).seal("refresh", "www"),
-          new Sealer({secretKey: "other", audience: `http://[${a.address}]:${a.port}`}).seal("refresh", "www"),
-          sealer(a).seal("code", "www").replace("mcp-code.", "mcp-refresh."),
+          sealRefresh(new Sealer({secretKey: "zzz", audience: "https://attacker.example"}), "www", "xxx"),
+          sealRefresh(new Sealer({secretKey: "other", audience: `http://[${a.address}]:${a.port}`}), "www", "xxx"),
+          sealer(a).seal("refresh", "www"),
+          sealer(a).seal("code", JSON.stringify(sealedToken("www", "xxx"))).replace("mcp-code.", "mcp-refresh."),
           "mcp-refresh.AAAA",
         ]
 
@@ -6320,7 +6390,8 @@ void test.suite("oauth server", async() => {
 
           assert.deepEqual(Object.keys(j.payload).sort(), ["aud", "exp", "iat", "nbf", "tkn"])
           assert.ok(!JSON.stringify(j.payload).includes(hj.signature))
-          assert.deepEqual(openSealed(a, "access", j.payload.tkn as string), ut)
+          assert.ok(ut)
+          assert.deepEqual(JSON.parse(openSealed(a, "access", j.payload.tkn as string)), sealedToken(ut, "xxx"))
         }
 
         await Promise.race([hp, tf()])
@@ -6448,7 +6519,7 @@ void test.suite("oauth server", async() => {
 
           assert.ok(ab.v && typeof ab.v === "object")
           assert.ok("refresh_token" in ab.v && typeof ab.v.refresh_token === "string")
-          assert.equal(openSealed(a, "refresh", ab.v.refresh_token), "www")
+          assert.deepEqual(JSON.parse(openSealed(a, "refresh", ab.v.refresh_token)), sealedToken("www", "xxx"))
         }
 
         await Promise.race([hp, tf()])

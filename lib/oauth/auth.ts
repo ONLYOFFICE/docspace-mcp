@@ -3,6 +3,7 @@
  * @mergeModuleWith oauth
  */
 
+import crypto from "node:crypto"
 import jwt from "jsonwebtoken"
 import * as z from "zod"
 import * as r from "../util/result.ts"
@@ -14,6 +15,13 @@ export class InvalidAuthTokenError extends Error {
   constructor(...args: ConstructorParameters<typeof Error>) {
     super(...args)
     this.name = "InvalidAuthTokenError"
+  }
+}
+
+export class TokenClientMismatchError extends Error {
+  constructor(...args: ConstructorParameters<typeof Error>) {
+    super(...args)
+    this.name = "TokenClientMismatchError"
   }
 }
 
@@ -33,6 +41,15 @@ const LegacyAuthTokenPayloadSchema = z.object({
   pld: JwtClaimsSchema,
   sgn: z.string(),
 })
+
+// The client ID is hashed because it can be up to a few kilobytes long, and the
+// access token is sent in a header.
+const SealedTokenSchema = z.object({
+  tkn: z.string(),
+  client_id_hash: z.string(),
+})
+
+type SealedToken = z.infer<typeof SealedTokenSchema>
 
 export type AuthTokenPayload = z.infer<typeof AuthTokenPayloadSchema>
 
@@ -105,12 +122,12 @@ export class AuthTokens {
       return r.error(new InvalidAuthTokenError("Parsing payload", {cause: tp.error}))
     }
 
-    const tt = this.sealer.open("access", tp.data.tkn)
-    if (tt.err) {
-      return r.error(new InvalidAuthTokenError("Opening token", {cause: tt.err}))
+    const s = this.open("access", tp.data.tkn)
+    if (s.err) {
+      return s
     }
 
-    return r.ok([tt.v, tp.data])
+    return r.ok([s.v.tkn, tp.data])
   }
 
   /**
@@ -126,20 +143,16 @@ export class AuthTokens {
    * Returns the ONLYOFFICE Apps token to revoke. The access token may be
    * expired.
    */
-  unwrap(t: string): r.Result<string, Error> {
+  unwrap(t: string, clientId: string): r.Result<string, Error> {
     if (isSealed("refresh", t)) {
-      return this.decodeRefresh(t)
+      return this.openFor("refresh", t, clientId)
     }
 
     const p = jwt.decode(t)
 
     const tp = AuthTokenPayloadSchema.safeParse(p)
     if (tp.success) {
-      const tt = this.sealer.open("access", tp.data.tkn)
-      if (tt.err) {
-        return r.error(new InvalidAuthTokenError("Opening token", {cause: tt.err}))
-      }
-      return r.ok(tt.v)
+      return this.openFor("access", tp.data.tkn, clientId)
     }
 
     const lp = LegacyAuthTokenPayloadSchema.safeParse(p)
@@ -151,26 +164,61 @@ export class AuthTokens {
     return r.error(new InvalidAuthTokenError("Invalid token"))
   }
 
-  encodeRefresh(t: string): string {
-    return this.sealer.seal("refresh", t)
+  encodeRefresh(t: string, clientId: string): string {
+    return this.seal("refresh", t, clientId)
   }
 
-  decodeRefresh(t: string): r.Result<string, Error> {
+  /**
+   * {@link https://www.rfc-editor.org/rfc/rfc6749#section-6 | RFC 6749 Reference}
+   */
+  decodeRefresh(t: string, clientId: string): r.Result<string, Error> {
     // Clients connected before the encryption was added hold refresh tokens of
     // ONLYOFFICE Apps. They get a sealed one in exchange.
     if (!isSealed("refresh", t)) {
       return r.ok(t)
     }
 
-    const tt = this.sealer.open("refresh", t)
-    if (tt.err) {
-      return r.error(new InvalidAuthTokenError("Opening token", {cause: tt.err}))
-    }
-
-    return r.ok(tt.v)
+    return this.openFor("refresh", t, clientId)
   }
 
-  encode(t: string): r.Result<[string, AuthTokenPayload], Error> {
+  private seal(purpose: SealPurpose, t: string, clientId: string): string {
+    const s: SealedToken = {tkn: t, client_id_hash: hashClientId(clientId)}
+    return this.sealer.seal(purpose, JSON.stringify(s))
+  }
+
+  private openFor(purpose: SealPurpose, t: string, clientId: string): r.Result<string, Error> {
+    const s = this.open(purpose, t)
+    if (s.err) {
+      return s
+    }
+
+    if (s.v.client_id_hash !== hashClientId(clientId)) {
+      return r.error(new TokenClientMismatchError("Client ID mismatch"))
+    }
+
+    return r.ok(s.v.tkn)
+  }
+
+  private open(purpose: SealPurpose, t: string): r.Result<SealedToken, Error> {
+    const s = this.sealer.open(purpose, t)
+    if (s.err) {
+      return r.error(new InvalidAuthTokenError("Opening token", {cause: s.err}))
+    }
+
+    const j = r.safeSync(JSON.parse, s.v)
+    if (j.err) {
+      return r.error(new InvalidAuthTokenError("Parsing token", {cause: j.err}))
+    }
+
+    const p = SealedTokenSchema.safeParse(j.v)
+    if (!p.success) {
+      return r.error(new InvalidAuthTokenError("Parsing token", {cause: p.error}))
+    }
+
+    return r.ok(p.data)
+  }
+
+  encode(t: string, clientId: string): r.Result<[string, AuthTokenPayload], Error> {
     const co: jwt.DecodeOptions = {
       complete: true,
     }
@@ -221,7 +269,7 @@ export class AuthTokens {
       nbf,
       iat,
       aud: this.audience,
-      tkn: this.sealer.seal("access", t),
+      tkn: this.seal("access", t, clientId),
     }
 
     if (!tp.exp) {
@@ -247,6 +295,10 @@ export class AuthTokens {
 
     return r.ok([tt.v, tp])
   }
+}
+
+function hashClientId(clientId: string): string {
+  return crypto.createHash("sha256").update(clientId).digest("base64url")
 }
 
 function base64url(v: unknown): string {

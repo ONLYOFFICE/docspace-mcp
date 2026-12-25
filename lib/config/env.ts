@@ -15,26 +15,35 @@ export const envPrefix = "DOCSPACE_"
 
 export type Env = z.infer<typeof EnvSchema>
 
+const internal = z.
+  string().
+  prefault("0").
+  transform(zod.envBoolean())
+
+const transport = z.
+  string().
+  trim().
+  toLowerCase().
+  prefault(prefault(spec.transport.default)).
+  transform((v) => v || prefault(spec.transport.default)).
+  transform(zod.envUnion(spec.transport.choices))
+
 /**
  * Reads the transport without {@link EnvSchema}, which returns nothing when any
- * of the options is invalid.
+ * of the options is invalid. An invalid value of either option read here does
+ * not count as stdio, so that the server stops with an error.
  */
 export function isStdio(env: NodeJS.ProcessEnv): boolean {
-  const t = env[`${envPrefix}${spec.transport.env}`]?.trim().toLowerCase()
-  return !t || t === "stdio"
+  const i = internal.safeParse(env[`${envPrefix}INTERNAL`])
+  const t = transport.safeParse(env[`${envPrefix}${spec.transport.env}`])
+  // The internal mode always runs on streamable-http.
+  return i.success && !i.data && t.success && t.data === "stdio"
 }
 
 export const EnvSchema = z.
   object({
-    [`${envPrefix}INTERNAL`]: z.
-      string().
-      prefault("0").
-      transform(zod.envBoolean()),
-    [`${envPrefix}${spec.transport.env}`]: z.
-      string().
-      toLowerCase().
-      prefault(prefault(spec.transport.default)).
-      transform(zod.envUnion(spec.transport.choices)),
+    [`${envPrefix}INTERNAL`]: internal,
+    [`${envPrefix}${spec.transport.env}`]: transport,
     [`${envPrefix}${spec.dynamic.env}`]: z.
       string().
       prefault(prefault(spec.dynamic.default)).

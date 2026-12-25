@@ -52,6 +52,38 @@ void test.suite("global config", () => {
     }
   })
 
+  void test("parses the transport", () => {
+    const ta: [string | undefined, string][] = [
+      [undefined, "stdio"],
+      ["", "stdio"],
+      ["  ", "stdio"],
+      [" STDIO ", "stdio"],
+      [" http ", "http"],
+      ["SSE", "sse"],
+    ]
+
+    for (const [v, transport] of ta) {
+      const e: Record<string, string> = {
+        DOCSPACE_BASE_URL: "http://localhost/",
+        DOCSPACE_API_KEY: "xxx",
+      }
+      if (v !== undefined) {
+        e.DOCSPACE_TRANSPORT = v
+      }
+
+      const p = config.EnvSchema.safeParse(e)
+      assert.ok(p.success, `"${v}"`)
+      assert.equal(p.data.mcp.transport, transport)
+      assert.equal(config.isStdio(e), transport === "stdio", `"${v}"`)
+    }
+  })
+
+  void test("rejects an unknown transport", () => {
+    const p = config.EnvSchema.safeParse({DOCSPACE_TRANSPORT: "streamable_http"})
+    assert.ok(!p.success)
+    assert.ok(p.error.issues.some((i) => i.path[0] === "DOCSPACE_TRANSPORT"))
+  })
+
   void test.suite("validates complex combinations", () => {
     type Suite = {
       name: string

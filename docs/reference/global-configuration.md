@@ -410,6 +410,9 @@ a path prefix is not supported. The server accepts only this origin and its
 `/mcp` and `/sse` endpoints as a resource, and rejects authorization and token
 requests for any other resource with the `invalid_target` error.
 
+The tokens given to clients are bound to this origin, so changing it requires
+all users to sign in again.
+
 | | |
 |---|---|
 | **Type** | url |

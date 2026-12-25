@@ -635,7 +635,7 @@ export const serverRateLimitsOauthResourceMetadataWindow: Item = {
 
 export const serverRateLimitsOauthAuthorizeCapacity: Item = {
   title: "Server Rate Limits OAuth Authorize Capacity",
-  description: "The maximum number of requests allowed per window for the OAuth authorization endpoint.",
+  description: "The maximum number of requests allowed per window for the OAuth authorization endpoint and, separately, for the consent form.",
   distributions: ["js", "oci"],
   transports: ["sse", "streamable-http"],
   type: "number",
@@ -649,7 +649,7 @@ export const serverRateLimitsOauthAuthorizeCapacity: Item = {
 
 export const serverRateLimitsOauthAuthorizeWindow: Item = {
   title: "Server Rate Limits OAuth Authorize Window",
-  description: "The time window in milliseconds for the rate limit for the OAuth authorization endpoint.",
+  description: "The time window in milliseconds for the rate limits for the OAuth authorization endpoint and the consent form.",
   distributions: ["js", "oci"],
   transports: ["sse", "streamable-http"],
   type: "number",

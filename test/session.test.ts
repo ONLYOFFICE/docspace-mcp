@@ -121,7 +121,7 @@ async function login(u: string, c: Claims): Promise<Record<string, string>> {
     },
     body: new URLSearchParams({
       grant_type: "authorization_code",
-      code: codes.encode({code: JSON.stringify(c), client_id: "xxx", redirect_uri: redirect}),
+      code: codes.encode({code: JSON.stringify(c), code_verifier: "www", client_id: "xxx", redirect_uri: redirect}),
       redirect_uri: redirect,
     }),
   })

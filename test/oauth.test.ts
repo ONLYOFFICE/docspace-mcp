@@ -213,6 +213,7 @@ async function submitConsent(a: net.AddressInfo, f: ConsentForm, decision: strin
 
 type Approval = {
   state: string
+  challenge: string
   cookie: string
 }
 
@@ -226,8 +227,12 @@ async function approve(a: net.AddressInfo, q: URLSearchParams): Promise<Approval
   const s = l.v.searchParams.get("state")
   assert.ok(s)
 
+  const h = l.v.searchParams.get("code_challenge")
+  assert.ok(h)
+
   return {
     state: s,
+    challenge: h,
     cookie: readCookies(res),
   }
 }
@@ -3275,9 +3280,12 @@ void test.suite("oauth server", async() => {
         redirect_uri: endpoint(a, "/oauth/callback").href,
         response_type: "code",
         state: aq.state,
+        code_challenge: aq.code_challenge,
+        code_challenge_method: "S256",
       }
 
       assert.deepEqual(aq, eq)
+      assert.match(aq.code_challenge, /^[\w-]{43}$/)
     })
 
     void test("shows the access denied page after refusal", async(t) => {
@@ -5564,6 +5572,28 @@ void test.suite("oauth server", async() => {
         assert.deepEqual(calls, [])
       })
 
+      void test("sends upstream the verifier of the sign-in that received the code", async(t) => {
+        const [a, calls] = await setupPublic(t)
+        const victim = await approve(a, new URLSearchParams(pkce))
+        const attacker = await approve(a, new URLSearchParams(pkce))
+
+        for (const p of [victim, attacker]) {
+          const l = parseFetchLocation(await requestCallback(a, p.state, p.cookie, "victim"))
+          assert.ok(l.err === undefined)
+
+          const code = l.v.searchParams.get("code")
+          assert.ok(code)
+          assert.equal((await exchange(a, {code, code_verifier: verifier})).status, 200)
+        }
+
+        assert.deepEqual(calls.map((c) => c.code), ["victim", "victim"])
+        assert.deepEqual(
+          calls.map((c) => crypto.createHash("sha256").update(c.code_verifier).digest("base64url")),
+          [victim.challenge, attacker.challenge],
+        )
+        assert.notEqual(victim.challenge, attacker.challenge)
+      })
+
       void test("accepts a code without PKCE from a client with a secret", async(t) => {
         const [a, calls] = await setupPublic(t)
         const code = await requestCode(a)
@@ -5644,11 +5674,11 @@ void test.suite("oauth server", async() => {
         t.mock.timers.enable({apis: ["Date"], now: 1})
 
         const c = new Codes(new Sealer({secretKey: "zzz", audience: "x"}))
-        const code = c.encode({code: "vvv", client_id: "xxx", redirect_uri: redirect})
+        const code = c.encode({code: "vvv", code_verifier: "www", client_id: "xxx", redirect_uri: redirect})
         const e = {clientId: "xxx", clientAuthenticated: true, redirectUri: redirect, codeVerifier: undefined}
 
         t.mock.timers.tick(5 * 60 * 1000 - 1)
-        assert.equal(c.exchange(code, e).v, "vvv")
+        assert.deepEqual(c.exchange(code, e).v, {code: "vvv", code_verifier: "www"})
 
         t.mock.timers.tick(1)
         assert.match(c.exchange(code, e).err?.message ?? "", /expired/)

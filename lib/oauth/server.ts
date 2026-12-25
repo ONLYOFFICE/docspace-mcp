@@ -11,7 +11,7 @@ import * as r from "../util/result.ts"
 import type {AuthTokenPayload} from "./auth.ts"
 import {InvalidAuthTokenError, TokenClientMismatchError} from "./auth.ts"
 import type {ClientResponse, ClientRevokeRequest, ClientTokenRequest} from "./client.ts"
-import type {Code, CodeExchange} from "./code.ts"
+import type {Code, CodeExchange, UpstreamCode} from "./code.ts"
 import type {ConsentPageOptions, RefusalPageOptions} from "./consent.ts"
 import {consentPage, consentPageHeaders, isLocalRedirectUri, refusalPage} from "./consent.ts"
 import {proxyError} from "./internal.ts"
@@ -98,7 +98,7 @@ export type ServerAuthTokens = {
 
 export type ServerCodes = {
   encode(c: Code): string
-  exchange(t: string, e: CodeExchange): r.Result<string, Error>
+  exchange(t: string, e: CodeExchange): r.Result<UpstreamCode, Error>
 }
 
 export type ServerRegistrations = {
@@ -801,6 +801,10 @@ export class Server {
       client_id: ci,
       redirect_uri: this.callbackUrl,
       state: se.v,
+      // Binds the ONLYOFFICE Apps code to this browser. Otherwise, an attacker could
+      // use a leaked code of another user in their own sign-in.
+      code_challenge: h,
+      code_challenge_method: "S256",
     }
 
     const ca = this.client.authorize(ao)
@@ -919,6 +923,7 @@ export class Server {
 
     const co: Code = {
       code,
+      code_verifier: v,
       client_id: sd.v.client_id,
       redirect_uri: sd.v.redirect_uri,
     }
@@ -1184,8 +1189,9 @@ export class Server {
         client_id: req[authKey].clientId,
         client_secret: req[authKey].clientSecret,
         grant_type: ib.data.grant_type,
-        code: c.v,
+        code: c.v.code,
         redirect_uri: this.callbackUrl,
+        code_verifier: c.v.code_verifier,
       }
       break
     }

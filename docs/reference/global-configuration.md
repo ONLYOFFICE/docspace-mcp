@@ -242,7 +242,7 @@ The following options are used to configure the behavior of the OAuth server.
 
 ### DOCSPACE_OAUTH_AUTH_TOKEN_ALGORITHM
 
-Algorithm for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`. Set to an empty string to disable token signing. The ONLYOFFICE Apps token inside is encrypted in any case.
+Algorithm for signing OAuth access tokens. Used together with `DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`. Set to an empty string to disable token signing. The ONLYOFFICE Apps token inside is encrypted in any case. Without signing, `DOCSPACE_OAUTH_AUTH_TOKEN_TTL` is not enforced: a client can change the expiration time of its token, which then works until the ONLYOFFICE Apps token inside expires or is revoked.
 
 | | |
 |---|---|

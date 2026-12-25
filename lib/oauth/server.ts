@@ -938,9 +938,7 @@ export class Server {
 
     const ou = new URL(sd.v.redirect_uri)
 
-    for (const [k, v] of Object.entries(oq)) {
-      ou.searchParams.set(k, v)
-    }
+    addQuery(ou, oq)
 
     res.redirect(ou.href)
   }
@@ -1263,11 +1261,12 @@ export class Server {
     if (this.isRegisteredRedirectUri(o.client_id, o.redirect_uri)) {
       const u = new URL(o.redirect_uri)
 
-      u.searchParams.set("error", error)
-      u.searchParams.set("iss", this.issuer)
+      const q: Record<string, string> = {error, iss: this.issuer}
       if (o.state) {
-        u.searchParams.set("state", o.state)
+        q.state = o.state
       }
+
+      addQuery(u, q)
 
       if (isLocalRedirectUri(u)) {
         res.redirect(303, u.href)
@@ -1362,6 +1361,23 @@ type RefusedRequest = {
   client_id: string
   redirect_uri: string
   state?: string | undefined
+}
+
+// URL.searchParams encodes the whole query again, so a client that compares or
+// signs its own query would not recognize it.
+function addQuery(u: URL, params: Record<string, string>): void {
+  const q = new URLSearchParams(params).toString()
+  if (!u.search) {
+    u.search = q
+    return
+  }
+
+  const own = u.search.slice(1).split("&").filter((s) => {
+    const [k] = new URLSearchParams(s).keys()
+    return k === undefined || !Object.hasOwn(params, k)
+  })
+
+  u.search = [...own, q].join("&")
 }
 
 function invalidGrant(res: express.Response, err: Error): void {

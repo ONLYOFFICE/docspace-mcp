@@ -3648,6 +3648,30 @@ void test.suite("oauth server", async() => {
       assert.deepEqual(q, {a: "1", b: "2", iss: endpoint(a, "/").origin, state: "sss"})
     })
 
+    void test("does not encode the query of the redirect URI again", async(t) => {
+      const a = await setup(t, {})
+      const p = await approve(a, new URLSearchParams({redirect_uri: "https://app.example/cb?a=a%20b&flag&c=%E4~(d)", state: "sss"}))
+
+      const res = await requestCallback(a, p.state, p.cookie)
+      const l = res.headers.get("Location")
+      assert.ok(l?.startsWith("https://app.example/cb?a=a%20b&flag&c=%E4~(d)&code="), String(l))
+    })
+
+    void test("replaces the response parameters in the query of the redirect URI", async(t) => {
+      const a = await setup(t, {})
+      const p = await approve(a, new URLSearchParams({redirect_uri: "https://app.example/cb?code=x&a=1&co%64e=y&state=z&iss=w", state: "sss"}))
+
+      const l = parseFetchLocation(await requestCallback(a, p.state, p.cookie))
+      assert.ok(l.err === undefined)
+
+      const q = l.v.searchParams
+      assert.deepEqual([...q.keys()].sort(), ["a", "code", "iss", "state"])
+      assert.notEqual(q.get("code"), "x")
+      assert.notEqual(q.get("code"), "y")
+      assert.equal(q.get("iss"), endpoint(a, "/").origin)
+      assert.equal(q.get("state"), "sss")
+    })
+
     void test.suite("browser binding", () => {
       void test("rejects a link approved in another browser", async(t) => {
         const a = await setup(t, {})
@@ -4623,6 +4647,16 @@ void test.suite("oauth server", async() => {
             iss: endpoint(a, "/").origin,
             state: "sss",
           })
+        })
+
+        void test("does not encode the query of the redirect URI again", async(t) => {
+          const a = await setup(t, env)
+          const uri = "http://127.0.0.1/cb?a=a%20b&flag&c=%E4~(d)"
+          const id = await requestClientId(a, [uri])
+
+          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri}))
+          const l = res.headers.get("Location")
+          assert.ok(l?.startsWith(`${uri}&error=access_denied&`), String(l))
         })
 
         void test("asks the user before returning to other addresses", async(t) => {

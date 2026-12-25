@@ -4,15 +4,18 @@ The following issues can occur with any MCP client when connecting to or using t
 
 ## Parsing errors
 
-If an error occurs during global configuration parsing, the ONLYOFFICE Apps MCP server will automatically fall back to using the stdio transport and defer the
-configuration error until tool execution:
+If an error occurs during global configuration parsing, the behavior of the ONLYOFFICE Apps MCP server depends on the [`DOCSPACE_TRANSPORT`](../reference/global-configuration.md#docspace_transport) option.
+
+If the option is set to an HTTP transport or has an unknown value, the server writes the error to stderr and exits with code 1.
+
+If the option is set to `stdio` or is not set, the server defers the configuration error until tool execution:
 
 1. Encounter an error while parsing global configuration.
-2. Start successfully using stdio transport.
+2. Start successfully using the stdio transport.
 3. Respond normally to MCP protocol requests.
 4. Return the original configuration parsing error when any tool is called.
 
-This fallback behavior is implemented to ensure compatibility with the Docker
+This behavior is implemented to ensure compatibility with the Docker
 MCP Registry, which requires servers to start successfully even with
 configuration issues.
 

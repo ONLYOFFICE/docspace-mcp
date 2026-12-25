@@ -9,7 +9,7 @@ import * as spec from "../lib/config/spec.ts"
 import * as config from "../lib/config.ts"
 import * as r from "../lib/util/result.ts"
 import type {SetupMcpOptions} from "./util.ts"
-import {powerSet, setupMcp} from "./util.ts"
+import {powerSet, runBin, setupMcp} from "./util.ts"
 
 void test.suite("global config", () => {
   void test("declared all env variables", () => {
@@ -362,6 +362,13 @@ void test.suite("global config", () => {
           }
 
           void test(n, async(t) => {
+            if (tt.DOCSPACE_TRANSPORT && tt.DOCSPACE_TRANSPORT !== "stdio") {
+              const x = await runBin(t, tt)
+              assert.equal(x.code, 1)
+              assert.ok(x.stderr.trimEnd().endsWith(`tcustom: ${c.text}"`), x.stderr)
+              return
+            }
+
             const so: SetupMcpOptions = {
               transport: "stdio",
               host: "",

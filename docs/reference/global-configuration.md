@@ -12,6 +12,8 @@ Transport protocol for MCP server communication. The `http` variant is a composi
 
 > **Note:** `sse` is deprecated since MCP 2025-03-26 but remains supported for backward compatibility.
 
+If any option is invalid, a server on an HTTP transport writes the reason to stderr and exits with code 1. A `stdio` server keeps running and returns the reason to the client on a tool call.
+
 | | |
 |---|---|
 | **Type** | string (union) |

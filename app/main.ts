@@ -39,13 +39,17 @@ async function main(): Promise<void> {
   try {
     const c = config.EnvSchema.safeParse(process.env)
 
+    // Only a stdio client can receive the error from the server.
+    if (c.error && !config.isStdio(process.env)) {
+      l.error("Loading config", {err: c.error})
+      process.exit(1)
+    }
+
     if (c.error || c.data.mcp.transport === "stdio") {
       l.mute()
     }
 
-    if (c.error) {
-      l.error("Loading config", {err: c.error})
-    } else {
+    if (!c.error) {
       l.info("Loaded config", config.redactEnv(c.data))
     }
 
@@ -59,7 +63,7 @@ async function main(): Promise<void> {
 
     if (s.err) {
       l.error("Starting server", {err: s.err})
-      return
+      process.exit(1)
     }
 
     for (const e of ["SIGTERM", "SIGINT"]) {

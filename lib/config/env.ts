@@ -15,6 +15,15 @@ export const envPrefix = "DOCSPACE_"
 
 export type Env = z.infer<typeof EnvSchema>
 
+/**
+ * Reads the transport without {@link EnvSchema}, which returns nothing when any
+ * of the options is invalid.
+ */
+export function isStdio(env: NodeJS.ProcessEnv): boolean {
+  const t = env[`${envPrefix}${spec.transport.env}`]?.trim().toLowerCase()
+  return !t || t === "stdio"
+}
+
 export const EnvSchema = z.
   object({
     [`${envPrefix}INTERNAL`]: z.

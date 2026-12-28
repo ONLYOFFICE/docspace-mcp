@@ -19,8 +19,9 @@ Changelog] format and adhering to [Semantic Versioning].
   have no audience. Clients have to refresh the token or sign in again
   ([0257f13]).
 - Require PKCE with the `S256` method from OAuth clients that connect without a
-  client secret
-  ([34e3afb]).
+  client secret. Dynamically registered clients that omit it are rejected with
+  `invalid_request` before the consent page
+  ([34e3afb], [6055e36]).
 - Require [`DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`] or
   [`DOCSPACE_OAUTH_CLIENT_SECRET`] when OAuth is enabled, even if the signing of
   access tokens is disabled, because the key is also used for encryption
@@ -693,6 +694,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[6055e36]: https://github.com/onlyoffice/docspace-mcp/commit/6055e3685689ac04ee2c3c4216149490d7c73ec4/
 [ef644ae]: https://github.com/onlyoffice/docspace-mcp/commit/ef644aefd8acc5909ce144d22a02a44bdefd85d1/
 [2b5dd29]: https://github.com/onlyoffice/docspace-mcp/commit/2b5dd29699b50c02c810b730b0942f34ae737cea/
 [86599bf]: https://github.com/onlyoffice/docspace-mcp/commit/86599bf9a62300430d8e79c3ab864bbfad8bf965/

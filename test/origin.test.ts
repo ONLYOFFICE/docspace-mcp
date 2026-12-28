@@ -101,6 +101,31 @@ void test.suite("origin hostname list", () => {
   }
 })
 
+void test.suite("preflight", () => {
+  void test("allows the headers that MCP clients send", async(t) => {
+    const a = await setup(t, {})
+
+    for (const p of ["mcp", "sse", "messages"]) {
+      const i: RequestInit = {
+        method: "OPTIONS",
+        headers: {
+          "Origin": "http://localhost:6274",
+          "Access-Control-Request-Method": "POST",
+          "Access-Control-Request-Headers": "authorization,content-type,mcp-protocol-version,mcp-session-id",
+        },
+      }
+
+      const res = await fetch(`http://[${a.address}]:${a.port}/${p}`, i)
+      assert.equal(res.status, 204)
+
+      const h = (res.headers.get("Access-Control-Allow-Headers") ?? "").toLowerCase().split(",")
+      for (const n of ["authorization", "content-type", "mcp-protocol-version", "mcp-session-id"]) {
+        assert.ok(h.includes(n), `${p} ${n}`)
+      }
+    }
+  })
+})
+
 void test.suite("streamable http", () => {
   void test("accepts request without origin", async(t) => {
     const a = await setup(t, {})

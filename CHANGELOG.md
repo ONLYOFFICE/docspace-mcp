@@ -61,6 +61,10 @@ Changelog] format and adhering to [Semantic Versioning].
   [`DOCSPACE_BASE_URL`], [`DOCSPACE_OAUTH_BASE_URL`],
   [`DOCSPACE_SERVER_BASE_URL`], the `base_url` query parameter and the
   `X-Mcp-Base-Url` header ([8e27c54]).
+- Fix failing to connect from MCP clients that run in a browser, such as MCP
+  Inspector with a direct connection. The `MCP-Protocol-Version` header, which
+  clients send after the initialization, is now allowed in CORS requests
+  ([c013032]).
 
 ### Security
 
@@ -694,6 +698,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[c013032]: https://github.com/onlyoffice/docspace-mcp/commit/c013032f42e9d2b9745c823e8e7615d698533e35/
 [6055e36]: https://github.com/onlyoffice/docspace-mcp/commit/6055e3685689ac04ee2c3c4216149490d7c73ec4/
 [ef644ae]: https://github.com/onlyoffice/docspace-mcp/commit/ef644aefd8acc5909ce144d22a02a44bdefd85d1/
 [2b5dd29]: https://github.com/onlyoffice/docspace-mcp/commit/2b5dd29699b50c02c810b730b0942f34ae737cea/

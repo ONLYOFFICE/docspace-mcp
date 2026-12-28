@@ -113,6 +113,7 @@ export class StreamableServer {
           allowedHeaders: [
             ...this.corsAllowedHeaders,
             "Content-Type",
+            "Mcp-Protocol-Version",
             "Mcp-Session-Id",
           ],
           exposedHeaders: [

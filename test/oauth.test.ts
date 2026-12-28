@@ -3513,7 +3513,14 @@ void test.suite("oauth server", async() => {
 
         const iat = Math.floor(Date.now() / 1000)
 
-        const s = jwt.sign({iat, nbf: iat, consent: "xxx", redirect_uri: "http://attacker.example/callback"}, "yyy")
+        const s = jwt.sign({
+          iat,
+          nbf: iat,
+          consent: "xxx",
+          client_id_hash: "xxx",
+          registered: false,
+          redirect_uri: "http://attacker.example/callback",
+        }, "yyy")
 
         const q = new URLSearchParams()
 
@@ -3529,7 +3536,19 @@ void test.suite("oauth server", async() => {
         const res = await r.safeAsync(fetch, u.v, i)
         assert.ok(res.err === undefined)
 
-        await checkError(res.v, "invalid_request")
+        assert.ok(res.v.status === 400)
+        assert.equal(res.v.headers.get("Location"), null)
+
+        const ab = await readFetchJson(res.v)
+        assert.ok(ab.err === undefined)
+
+        const eb: object = {
+          error: "invalid_request",
+          error_description: "Checking redirect URI\n" +
+            "\tRedirect URI must use HTTPS unless it is a loopback address",
+        }
+
+        assert.deepEqual(ab.v, eb)
       })
     })
 
@@ -3715,8 +3734,27 @@ void test.suite("oauth server", async() => {
       void test("rejects a state token without consent", async(t) => {
         const a = await setup(t, {})
         const {cookie} = await approve(a, new URLSearchParams())
-        const s = jwt.sign({nbf: 0, redirect_uri: "https://client.example/"}, "yyy")
-        await checkError(await requestCallback(a, s, cookie), "invalid_request")
+        const s = jwt.sign({
+          nbf: 0,
+          client_id_hash: "xxx",
+          registered: false,
+          redirect_uri: "https://client.example/",
+        }, "yyy")
+
+        const res = await requestCallback(a, s, cookie)
+        assert.equal(res.status, 400)
+
+        const b = await readFetchJson(res)
+        assert.ok(b.err === undefined)
+
+        const eb: object = {
+          error: "invalid_request",
+          error_description: "Verifying token\n" +
+            "\tParsing payload\n" +
+            "\t\t\tconsent: invalid_type Invalid input: expected string, received undefined",
+        }
+
+        assert.deepEqual(b.v, eb)
       })
 
       void test("clears the consent cookie after use", async(t) => {

@@ -4549,9 +4549,9 @@ void test.suite("oauth server", async() => {
       DOCSPACE_SERVER_RATE_LIMITS_OAUTH_TOKEN_CAPACITY: 0,
     }
 
-    const authorize = async(a: net.AddressInfo, id: string, uri: string): Promise<Response> => {
+    const authorize = async(a: net.AddressInfo, id: string, uri: string, q: Record<string, string> = pkce): Promise<Response> => {
       const u = endpoint(a, "/oauth/authorize")
-      u.search = new URLSearchParams({response_type: "code", client_id: id, redirect_uri: uri}).toString()
+      u.search = new URLSearchParams({response_type: "code", client_id: id, redirect_uri: uri, ...q}).toString()
       return await fetch(u, {redirect: "manual"})
     }
 
@@ -4609,6 +4609,33 @@ void test.suite("oauth server", async() => {
       await checkError(await authorize(a, id, "https://attacker.example/cb"), "invalid_request")
     })
 
+    void test("requires PKCE before the consent page", async(t) => {
+      const a = await setup(t, env)
+      const id = await requestClientId(a, [redirect])
+
+      const ta: Record<string, string>[] = [
+        {},
+        {code_challenge: "", code_challenge_method: ""},
+      ]
+
+      for (const tt of ta) {
+        const res = await authorize(a, id, redirect, tt)
+        assert.equal(res.headers.get("Set-Cookie"), null)
+        assert.match(await res.clone().text(), /PKCE is required/)
+        await checkError(res, "invalid_request")
+      }
+
+      assert.equal((await authorize(a, id, redirect)).status, 200)
+    })
+
+    void test("does not require PKCE before the consent page from other clients", async(t) => {
+      const a = await setup(t, env)
+
+      for (const id of ["xxx", "other"]) {
+        assert.equal((await authorize(a, id, redirect, {})).status, 200)
+      }
+    })
+
     void test("rejects client IDs that were not issued by this server", async(t) => {
       const a = await setup(t, env)
       const id = await requestClientId(a, [redirect])
@@ -4637,7 +4664,7 @@ void test.suite("oauth server", async() => {
     void test("checks the redirect URI of the consent form", async(t) => {
       const a = await setup(t, env)
       const id = await requestClientId(a, [redirect])
-      const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: redirect}))
+      const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: redirect, ...pkce}))
 
       f.fields.redirect_uri = "https://attacker.example/cb"
 
@@ -4666,7 +4693,7 @@ void test.suite("oauth server", async() => {
           const a = await setup(t, env)
           const id = await requestClientId(a, ["http://127.0.0.1/cb?a=1"])
 
-          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1:5000/cb?a=1", state: "sss"}))
+          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1:5000/cb?a=1", state: "sss", ...pkce}))
           assert.equal(res.status, 303)
 
           const l = parseFetchLocation(res)
@@ -4685,7 +4712,7 @@ void test.suite("oauth server", async() => {
           const uri = "http://127.0.0.1/cb?a=a%20b&flag&c=%E4~(d)"
           const id = await requestClientId(a, [uri])
 
-          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri}))
+          const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri, ...pkce}))
           const l = res.headers.get("Location")
           assert.ok(l?.startsWith(`${uri}&error=access_denied&`), String(l))
         })
@@ -4696,7 +4723,7 @@ void test.suite("oauth server", async() => {
           const id = await requestClientId(a, redirects)
 
           for (const uri of redirects) {
-            const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri}))
+            const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: uri, ...pkce}))
             assert.equal(res.status, 200)
             assert.equal(res.headers.get("Location"), null)
 
@@ -4713,7 +4740,7 @@ void test.suite("oauth server", async() => {
           const a = await setup(t, env)
 
           for (const id of ["xxx", "other"]) {
-            const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1:5000/cb"}))
+            const res = await refuse(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1:5000/cb", ...pkce}))
             assert.equal(res.status, 200)
             assert.equal(res.headers.get("Location"), null)
 
@@ -4728,7 +4755,7 @@ void test.suite("oauth server", async() => {
     void test("does not return to the client after a refusal submitted from another site", async(t) => {
       const a = await setup(t, env)
       const id = await requestClientId(a, ["http://127.0.0.1/cb"])
-      const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+      const f = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb", ...pkce}))
 
       const ta: [ConsentForm, number][] = [
         [{...f, cookie: ""}, 200],
@@ -4746,7 +4773,7 @@ void test.suite("oauth server", async() => {
     void test("asks again after a refusal on an outdated page", async(t) => {
       const a = await setup(t, env)
       const id = await requestClientId(a, ["http://127.0.0.1/cb"])
-      const q = new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb", state: "sss"})
+      const q = new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb", state: "sss", ...pkce})
 
       // Pages opened at the same time on a first visit get different tokens, and
       // the browser keeps only the last cookie.
@@ -4772,7 +4799,7 @@ void test.suite("oauth server", async() => {
     void test("does not return an upstream error to the client in another browser", async(t) => {
       const a = await setup(t, env)
       const id = await requestClientId(a, ["http://127.0.0.1/cb"])
-      const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+      const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb", ...pkce}))
 
       await checkError(await requestError(a, p.state, "", "access_denied"), "invalid_request", 403)
       await checkError(await requestError(a, "bad", p.cookie, "access_denied"), "invalid_request")
@@ -4782,13 +4809,13 @@ void test.suite("oauth server", async() => {
       const a = await setup(t, env)
       const id = await requestClientId(a, ["http://127.0.0.1/cb", redirect])
 
-      let p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb"}))
+      let p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: "http://127.0.0.1/cb", ...pkce}))
       let res = await requestError(a, p.state, p.cookie, "invalid_scope")
       const l = parseFetchLocation(res)
       assert.ok(l.err === undefined)
       assert.equal(l.v.searchParams.get("error"), "invalid_scope")
 
-      p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect}))
+      p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect, ...pkce}))
       res = await requestError(a, p.state, p.cookie, "invalid_scope")
       assert.ok((await res.text()).includes("Sign-in failed"))
     })
@@ -4847,15 +4874,15 @@ void test.suite("oauth server", async() => {
 
       for (const tt of ta) {
         const u = endpoint(a, "/oauth/authorize")
-        u.search = new URLSearchParams({response_type: "code", client_id: id, ...tt}).toString()
+        u.search = new URLSearchParams({response_type: "code", client_id: id, ...pkce, ...tt}).toString()
         await checkError(await fetch(u, {redirect: "manual"}), "invalid_request")
 
-        const c = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: redirect}))
+        const c = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: redirect, ...pkce}))
         Object.assign(c.fields, tt)
         await checkError(await submitConsent(a, c, "allow"), "invalid_request")
       }
 
-      const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect, state: "s".repeat(1000)}))
+      const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect, state: "s".repeat(1000), ...pkce}))
       assert.ok(p.state.length <= 2048)
     })
 

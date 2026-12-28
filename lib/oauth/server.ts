@@ -663,6 +663,19 @@ export class Server {
       return
     }
 
+    // Registered clients have no secret, so their code could not be exchanged
+    // after the sign-in.
+    if (!iq.data.code_challenge && isRegistered(iq.data.client_id)) {
+      const err = new Error("PKCE is required for registered clients, code challenge is missing")
+      const er: ErrorResponse = {
+        error: "invalid_request",
+        error_description: errors.format(err),
+      }
+      res.status(400)
+      res.json(er)
+      return
+    }
+
     // Checked here as well so that the user does not approve a request that cannot
     // be completed.
     const se = this.encodeState(iq.data, iq.data.redirect_uri, sha256(""))

@@ -22,14 +22,22 @@ Changelog] format and adhering to [Semantic Versioning].
   client secret. Dynamically registered clients that omit it are rejected with
   `invalid_request` before the consent page
   ([34e3afb], [6055e36]).
+- Reject OAuth authorization requests with a `code_challenge` whose
+  `code_challenge_method` is missing or is not `S256`, including `plain`, for all
+  clients. Token requests with a `code_verifier` that does not match the
+  [RFC 7636] format are rejected as well ([34e3afb], [f315fae]).
+- Require cookies for the OAuth sign-in and complete it only in the browser where
+  access was allowed on the consent page ([72aafaf]).
 - Require [`DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`] or
   [`DOCSPACE_OAUTH_CLIENT_SECRET`] when OAuth is enabled, even if the signing of
   access tokens is disabled, because the key is also used for encryption
   ([34e3afb]).
 - Give each dynamically registered OAuth client its own client ID instead of the
-  shared one, and reject registration without valid `redirect_uris`. The shared
-  client ID is still accepted and logged as a warning, and a future version will
-  reject it ([7068e31]).
+  shared one, and reject registration without valid `redirect_uris`. These client
+  IDs stop working when the encryption key or the origin of
+  [`DOCSPACE_SERVER_BASE_URL`] changes. Clients then get `invalid_client` and have
+  to register again. The shared client ID is still accepted and logged as a
+  warning, and a future version will reject it ([7068e31]).
 - Add the `iss` parameter ([RFC 9207]) to the OAuth authorization response
   ([34e3afb]).
 
@@ -52,8 +60,9 @@ Changelog] format and adhering to [Semantic Versioning].
 - Fix starting on the stdio transport without any message when the configuration
   of an HTTP server is invalid. The server now writes the reason to stderr and
   exits with code 1. An unknown value of [`DOCSPACE_TRANSPORT`] is handled in the
-  same way. On stdio, the client still gets the reason on a tool call
-  ([2b5dd29]).
+  same way. The same applies to an invalid value of `DOCSPACE_INTERNAL` and to any
+  invalid option when it is enabled. On stdio, the client still gets the reason on
+  a tool call ([2b5dd29], [8b58c23], [839e34f]).
 - Fix rejecting an empty value and surrounding spaces in [`DOCSPACE_TRANSPORT`].
   An empty value now means the default, `stdio`
   ([ef644ae]).
@@ -666,6 +675,7 @@ There are no noticeable changes in version [3.0.1].
 [Semantic Versioning]: https://semver.org/spec/v2.0.0.html
 
 [RFC 6749]: https://www.rfc-editor.org/rfc/rfc6749.html
+[RFC 7636]: https://www.rfc-editor.org/rfc/rfc7636.html
 [RFC 8707]: https://www.rfc-editor.org/rfc/rfc8707.html
 [RFC 9207]: https://www.rfc-editor.org/rfc/rfc9207.html
 [`DOCSPACE_BASE_URL`]: docs/reference/global-configuration.md#docspace_base_url
@@ -702,6 +712,9 @@ There are no noticeable changes in version [3.0.1].
 [c013032]: https://github.com/onlyoffice/docspace-mcp/commit/c013032f42e9d2b9745c823e8e7615d698533e35/
 [6055e36]: https://github.com/onlyoffice/docspace-mcp/commit/6055e3685689ac04ee2c3c4216149490d7c73ec4/
 [ef644ae]: https://github.com/onlyoffice/docspace-mcp/commit/ef644aefd8acc5909ce144d22a02a44bdefd85d1/
+[839e34f]: https://github.com/onlyoffice/docspace-mcp/commit/839e34f20949d570f407f1743bdf93ab7d4995d8/
+[8b58c23]: https://github.com/onlyoffice/docspace-mcp/commit/8b58c236a9888233df7af0e64bc6273aa4ae5602/
+[f315fae]: https://github.com/onlyoffice/docspace-mcp/commit/f315fae1910ce0080fa2cb0af584a26e98e8d39c/
 [2b5dd29]: https://github.com/onlyoffice/docspace-mcp/commit/2b5dd29699b50c02c810b730b0942f34ae737cea/
 [86599bf]: https://github.com/onlyoffice/docspace-mcp/commit/86599bf9a62300430d8e79c3ab864bbfad8bf965/
 [65f959a]: https://github.com/onlyoffice/docspace-mcp/commit/65f959af74f410e44d5ce031aceccc2f658ac17e/

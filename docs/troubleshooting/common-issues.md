@@ -7,6 +7,7 @@ The following issues can occur with any MCP client when connecting to or using t
 If an error occurs during global configuration parsing, the behavior of the ONLYOFFICE Apps MCP server depends on the [`DOCSPACE_TRANSPORT`](../reference/global-configuration.md#docspace_transport) option.
 
 If the option is set to an HTTP transport or has an unknown value, the server writes the error to stderr and exits with code 1.
+The same applies when the server runs in the internal mode, regardless of this option.
 
 If the option is set to `stdio` or is not set, the server defers the configuration error until tool execution:
 

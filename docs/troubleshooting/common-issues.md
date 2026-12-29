@@ -82,6 +82,12 @@ If you are using a self-hosted ONLYOFFICE Apps instance with a self-signed SSL c
 
 Streamable-HTTP connections can time out due to network or firewall settings. Reconnect the server in your MCP client. If the problem persists, consider switching to the Local MCP Server setup.
 
+## A client is disconnected after another client signs in
+
+ONLYOFFICE Apps keeps only one OAuth sign-in per user for each OAuth application, and MCP clients share one application unless you [provide your own](../getting-started/auth.md#how-the-mcp-server-addresses-the-onlyoffice-apps-authorization-limitations). When you sign in from a second client, for example VS Code, with the same ONLYOFFICE Apps account, the first one, for example Claude, stops working and asks you to sign in again. Signing in again from the first client disconnects the second one.
+
+To use several clients at the same time, keep OAuth in one of them and connect the others with an [API key](../getting-started/installation.md#authenticating-the-remote-mcp-server-client-connection).
+
 ## Connector appears as connected but client still can't access ONLYOFFICE Apps
 
 The MCP server-client connection was successful but you can't access tools or interact with ONLYOFFICE Apps because:

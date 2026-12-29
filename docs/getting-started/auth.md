@@ -90,6 +90,9 @@ exactly, except for the port of loopback addresses such as `http://127.0.0.1`.
 Changing the encryption key or the address of the MCP server invalidates the
 issued client IDs, so clients have to register again.
 
+Clients must always send `redirect_uri` in the authorization request, even if
+they registered only one address.
+
 The redirect URIs are not checked in two cases, where only the consent page
 protects the user:
 

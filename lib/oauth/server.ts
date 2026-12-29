@@ -114,6 +114,8 @@ export type ServerStateTokens = {
   encode(s: State): r.Result<string, Error>
 }
 
+const maxConsentCookies = 10
+
 export class Server {
   private clientId: string
   private clientSecret: string
@@ -829,6 +831,13 @@ export class Server {
       res.status(code)
       res.json(er)
       return
+    }
+
+    // Abandoned sign-ins leave their cookies behind, and too many of them exceed
+    // the header size limit. Browsers send older cookies first.
+    const cs = readConsentCookieNames(req, this.consentCookie)
+    for (const n of cs.slice(0, -(maxConsentCookies - 1))) {
+      res.clearCookie(n, this.cookieOptions)
     }
 
     // Each sign-in has its own cookie so that parallel ones do not overwrite
@@ -1587,6 +1596,17 @@ function readCookie(req: express.Request, name: string): string | undefined {
       return v
     }
   }
+}
+
+function readConsentCookieNames(req: express.Request, prefix: string): string[] {
+  const names: string[] = []
+  for (const c of (req.headers.cookie ?? "").split(";")) {
+    const [k] = c.trim().split("=", 1)
+    if (k.startsWith(`${prefix}-`) && /^[\w-]{43}$/.test(k.slice(prefix.length + 1))) {
+      names.push(k)
+    }
+  }
+  return names
 }
 
 type GuardOptions = {

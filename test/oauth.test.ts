@@ -4945,6 +4945,10 @@ void test.suite("oauth server", async() => {
             const h = /<a href="([^"]*)">/.exec(b)
             assert.ok(h)
             assert.ok(h[1].startsWith(`${uri}?error=access_denied&#38;iss=`), h[1])
+
+            if (uri !== redirect) {
+              assert.ok(b.includes(`<p class="name">${uri}</p>`), uri)
+            }
           }
         })
 

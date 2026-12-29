@@ -103,7 +103,8 @@ protects the user:
 ## PKCE
 
 MCP clients that connect without a client secret must use PKCE with the `S256`
-method. Clients that send a client secret may omit it.
+method. Clients that send a client secret may omit it. If they do send a
+`code_challenge`, its method must also be `S256`.
 
 ## Other authentication methods
 

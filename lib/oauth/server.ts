@@ -646,33 +646,29 @@ export class Server {
       this.logger.warn(sharedClientIdWarning)
     }
 
-    if (!this.acceptResource(res, iq.data.resource)) {
+    const ar: AcceptedRequest = {
+      client_id: iq.data.client_id,
+      redirect_uri: iq.data.redirect_uri,
+      state: iq.data.state,
+    }
+
+    const rc = this.checkResource(iq.data.resource)
+    if (rc.err) {
+      this.rejectAccepted(res, ar, "invalid_target", rc.err)
       return
     }
 
     // Without the method, the challenge is plain, which does not protect the
     // code: https://www.rfc-editor.org/rfc/rfc7636#section-4.3
     if (iq.data.code_challenge && iq.data.code_challenge_method !== "S256") {
-      const err = new Error("Code challenge method must be S256")
-      const er: ErrorResponse = {
-        error: "invalid_request",
-        error_description: errors.format(err),
-      }
-      res.status(400)
-      res.json(er)
+      this.rejectAccepted(res, ar, "invalid_request", new Error("Code challenge method must be S256"))
       return
     }
 
     // Registered clients have no secret, so their code could not be exchanged
     // after the sign-in.
     if (!iq.data.code_challenge && isRegistered(iq.data.client_id)) {
-      const err = new Error("PKCE is required for registered clients, code challenge is missing")
-      const er: ErrorResponse = {
-        error: "invalid_request",
-        error_description: errors.format(err),
-      }
-      res.status(400)
-      res.json(er)
+      this.rejectAccepted(res, ar, "invalid_request", new Error("PKCE is required for registered clients, code challenge is missing"))
       return
     }
 
@@ -680,7 +676,7 @@ export class Server {
     // be completed.
     const se = this.encodeState(iq.data, iq.data.redirect_uri, sha256(""))
     if (se.err) {
-      rejectState(res, se.err)
+      this.rejectAccepted(res, ar, stateErrorCode(se.err), se.err)
       return
     }
 
@@ -789,7 +785,7 @@ export class Server {
 
     const se = this.encodeState(ib.data, ib.data.redirect_uri, h)
     if (se.err) {
-      rejectState(res, se.err)
+      this.rejectAccepted(res, ib.data, stateErrorCode(se.err), se.err)
       return
     }
 
@@ -1171,7 +1167,14 @@ export class Server {
       return
     }
 
-    if (!this.acceptResource(res, ib.data.resource)) {
+    const rc = this.checkResource(ib.data.resource)
+    if (rc.err) {
+      const er: ErrorResponse = {
+        error: "invalid_target",
+        error_description: errors.format(rc.err),
+      }
+      res.status(400)
+      res.json(er)
       return
     }
 
@@ -1267,19 +1270,47 @@ export class Server {
   }
 
   /**
+   * The client must have passed {@link acceptClient}.
+   *
+   * {@link https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1 | RFC 6749 Reference}
+   */
+  private rejectAccepted(res: express.Response, o: AcceptedRequest, error: string, err: Error): void {
+    if (error === "server_error") {
+      res.status(500)
+    } else {
+      res.status(400)
+    }
+
+    if (isRegistered(o.client_id)) {
+      this.refuse(res, {...o, registered: true}, error, errorDescription(err))
+      return
+    }
+
+    const er: ErrorResponse = {
+      error,
+      error_description: errors.format(err),
+    }
+    res.json(er)
+  }
+
+  /**
    * Anyone can register a redirect URI, so only an application on this computer
    * gets the error automatically. For other addresses the user decides:
    * {@link https://www.rfc-editor.org/rfc/rfc9700#section-4.11.2 | RFC 9700 Reference}
    */
-  private refuse(res: express.Response, o: RefusedRequest, error: string): void {
+  private refuse(res: express.Response, o: RefusedRequest, error: string, description = ""): void {
     const po: RefusalPageOptions = {
       denied: error === "access_denied",
+      reason: description,
     }
 
     if (o.registered) {
       const u = new URL(o.redirect_uri)
 
       const q: Record<string, string> = {error, iss: this.issuer}
+      if (description) {
+        q.error_description = description
+      }
       if (o.state) {
         q.state = o.state
       }
@@ -1373,29 +1404,22 @@ export class Server {
   /**
    * {@link https://www.rfc-editor.org/rfc/rfc8707#section-2 | RFC 8707 Reference}
    */
-  private acceptResource(res: express.Response, resource: string | string[] | undefined): boolean {
+  private checkResource(resource: string | string[] | undefined): r.Result<void, Error> {
     const a = [resource ?? []].flat().filter((v) => v !== "")
 
     if (a.length === 0) {
       this.logger.warn("OAuth request without resource")
-      return true
+      return r.ok()
     }
 
     for (const v of a) {
       const c = checkResource(this.issuer, v)
       if (c.err) {
-        const err = new Error("Checking resource", {cause: c.err})
-        const er: ErrorResponse = {
-          error: "invalid_target",
-          error_description: errors.format(err),
-        }
-        res.status(400)
-        res.json(er)
-        return false
+        return r.error(new Error("Checking resource", {cause: c.err}))
       }
     }
 
-    return true
+    return r.ok()
   }
 }
 
@@ -1416,24 +1440,29 @@ type StateRequest = {
   code_challenge?: string | undefined
 }
 
+type AcceptedRequest = {
+  client_id: string
+  redirect_uri: string
+  state?: string | undefined
+}
+
 type RefusedRequest = {
   registered: boolean
   redirect_uri: string
   state?: string | undefined
 }
 
-function rejectState(res: express.Response, err: Error): void {
-  const er: ErrorResponse = {
-    error: "server_error",
-    error_description: errors.format(err),
-  }
+function stateErrorCode(err: Error): string {
   if (errors.as(err, StateTooLongError)) {
-    er.error = "invalid_request"
-    res.status(400)
-  } else {
-    res.status(500)
+    return "invalid_request"
   }
-  res.json(er)
+  return "server_error"
+}
+
+// Line breaks, quotes and backslashes are not allowed in the description:
+// https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1
+function errorDescription(err: Error): string {
+  return errors.format(err).replace(/\s*\n\s*/g, ": ").replace(/[^ !#-[\]-~]/g, "'")
 }
 
 // URL.searchParams encodes the whole query again, so a client that compares or

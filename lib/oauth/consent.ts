@@ -18,6 +18,7 @@ export type ConsentPageOptions = {
 
 export type RefusalPageOptions = {
   denied: boolean
+  reason?: string
   redirectUri?: string
   returnUrl?: string
 }
@@ -91,6 +92,11 @@ export function refusalPage(o: RefusalPageOptions): string {
     title = "Access denied"
   }
 
+  let reason = ""
+  if (o.reason) {
+    reason = `\n<p>Reason: ${escapeHtml(o.reason)}</p>`
+  }
+
   let back = ""
   if (o.redirectUri && o.returnUrl) {
     back = `
@@ -102,7 +108,7 @@ ${addressTile(new URL(o.redirectUri))}
 
   return page(title, `<h1><strong>${title}</strong></h1>
 <div class="text">
-<p>The application did not get access to your ONLYOFFICE Apps account. You can close this page.</p>
+<p>The application did not get access to your ONLYOFFICE Apps account. You can close this page.</p>${reason}
 </div>${back}`)
 }
 

@@ -1475,7 +1475,21 @@ function stateErrorCode(err: Error): string {
 // Line breaks, quotes and backslashes are not allowed in the description:
 // https://www.rfc-editor.org/rfc/rfc6749#section-4.1.2.1
 function errorDescription(err: Error): string {
-  return errors.format(err).replace(/\s*\n\s*/g, ": ").replace(/[^ !#-[\]-~]/g, "'")
+  let s = ""
+  let depth = 0
+
+  // A deeper line is the cause of the previous one, others are separate errors.
+  for (const l of errors.format(err).split("\n")) {
+    const t = l.trimStart()
+    const d = l.length - t.length
+    if (s) {
+      s += d > depth ? ": " : "; "
+    }
+    s += t
+    depth = d
+  }
+
+  return s.replace(/[^ !#-[\]-~]/g, "'")
 }
 
 // URL.searchParams encodes the whole query again, so a client that compares or

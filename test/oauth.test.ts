@@ -4639,6 +4639,21 @@ void test.suite("oauth server", async() => {
       return await fetch(u, {redirect: "manual"})
     }
 
+    void test("separates several errors in the description", async(t) => {
+      const a = await setup(t, env)
+      const uri = "http://127.0.0.1/cb"
+      const id = await requestClientId(a, [uri])
+
+      const res = await authorize(a, id, uri, {...pkce, code_challenge: `${pkce.code_challenge}=`, response_type: ""})
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(
+        l.v.searchParams.get("error_description"),
+        "Parsing query: response_type: invalid_value Invalid input: expected 'code'; " +
+        "code_challenge: invalid_format Must be 43 base64url characters without padding",
+      )
+    })
+
     void test("rejects a repeated parameter", async(t) => {
       const a = await setup(t, env)
       const uri = "http://127.0.0.1/cb"

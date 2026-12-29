@@ -644,7 +644,7 @@ export class Server {
     }
 
     if (this.clientId && it.data.client_id === this.clientId) {
-      this.logger.warn(sharedClientIdWarning)
+      this.logger.warn(sharedClientIdWarning, describeRequest(req, it.data.redirect_uri))
     }
 
     const ar: AcceptedRequest = {
@@ -665,7 +665,10 @@ export class Server {
       return
     }
 
-    const rc = this.checkResource(iq.data.resource)
+    const rc = this.checkResource(iq.data.resource, {
+      ...describeRequest(req, ar.redirect_uri),
+      client: this.clientKind(ar.client_id),
+    })
     if (rc.err) {
       this.rejectAccepted(res, ar, "invalid_target", rc.err)
       return
@@ -1180,7 +1183,10 @@ export class Server {
       return
     }
 
-    const rc = this.checkResource(ib.data.resource)
+    const rc = this.checkResource(ib.data.resource, {
+      ...describeRequest(req, ib.data.grant_type === "authorization_code" ? ib.data.redirect_uri : undefined),
+      client: this.clientKind(req[authKey].presentedId),
+    })
     if (rc.err) {
       const er: ErrorResponse = {
         error: "invalid_target",
@@ -1417,11 +1423,11 @@ export class Server {
   /**
    * {@link https://www.rfc-editor.org/rfc/rfc8707#section-2 | RFC 8707 Reference}
    */
-  private checkResource(resource: string | string[] | undefined): r.Result<void, Error> {
+  private checkResource(resource: string | string[] | undefined, details: RequestDetails): r.Result<void, Error> {
     const a = [resource ?? []].flat().filter((v) => v !== "")
 
     if (a.length === 0) {
-      this.logger.warn("OAuth request without resource")
+      this.logger.warn("OAuth request without resource", details)
       return r.ok()
     }
 
@@ -1434,6 +1440,44 @@ export class Server {
 
     return r.ok()
   }
+
+  private clientKind(clientId: string): ClientKind {
+    if (isRegistered(clientId)) {
+      return "registered"
+    }
+    if (this.clientId && clientId === this.clientId) {
+      return "shared"
+    }
+    return "own"
+  }
+}
+
+type ClientKind = "own" | "registered" | "shared"
+
+type RequestDetails = {
+  endpoint: string
+  client?: ClientKind
+  redirect?: string
+  userAgent?: string
+}
+
+function describeRequest(req: express.Request, redirectUri?: string): RequestDetails {
+  const d: RequestDetails = {
+    endpoint: req.baseUrl,
+  }
+
+  // The path and the query may contain data of the client.
+  const u = r.safeNew(URL, redirectUri ?? "")
+  if (!u.err) {
+    d.redirect = `${u.v.protocol}//${u.v.host}`
+  }
+
+  const a = req.headers["user-agent"]
+  if (a) {
+    d.userAgent = a.slice(0, 200)
+  }
+
+  return d
 }
 
 // ONLYOFFICE Apps responds with an error 500 after the sign-in when the state is
@@ -1675,7 +1719,7 @@ function auth(o: AuthOptions): express.Handler {
             err = new Error("Verifying client ID", {cause: v.err})
           }
         } else if (b.data.client_id === o.clientId) {
-          o.logger.warn(sharedClientIdWarning)
+          o.logger.warn(sharedClientIdWarning, describeRequest(req))
         } else {
           err = new Error("Client ID mismatch")
         }

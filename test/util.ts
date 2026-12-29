@@ -492,6 +492,7 @@ export type SetupBinOptions = {
   host: string
   port: number
   env: Record<string, string>
+  onStdout?: (s: string) => void
 }
 
 export async function setupBin(t: test.TestContext, o: SetupBinOptions): Promise<void> {
@@ -513,6 +514,13 @@ export async function setupBin(t: test.TestContext, o: SetupBinOptions): Promise
   }
 
   t.after(onAfter)
+
+  if (o.onStdout) {
+    const f = o.onStdout
+    cp.stdout?.on("data", (d: Buffer) => {
+      f(d.toString())
+    })
+  }
 
   const wp = await waitForPort(o.port, o.host)
   assert.ok(wp.err === undefined)

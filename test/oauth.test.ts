@@ -7,7 +7,9 @@ import crypto from "node:crypto"
 import http from "node:http"
 import type net from "node:net"
 import test from "node:test"
+import timers from "node:timers/promises"
 import jwt from "jsonwebtoken"
+import logfmt from "logfmt"
 import * as meta from "../lib/meta.ts"
 import type {SealPurpose} from "../lib/oauth.ts"
 import {Codes, Sealer, matchRedirectUri, sha256} from "../lib/oauth.ts"
@@ -38,7 +40,7 @@ import {
 
 // todo: req.method, req.url
 
-async function setup(t: test.TestContext, e: object): Promise<net.AddressInfo> {
+async function setup(t: test.TestContext, e: object, onStdout?: (s: string) => void): Promise<net.AddressInfo> {
   const a = await randomAddress()
   assert.ok(a.err === undefined)
 
@@ -59,6 +61,10 @@ async function setup(t: test.TestContext, e: object): Promise<net.AddressInfo> {
       DOCSPACE_OAUTH_STATE_TOKEN_SECRET_KEY: "yyy",
       ...e,
     },
+  }
+
+  if (onStdout) {
+    o.onStdout = onStdout
   }
 
   await setupBin(t, o)
@@ -5181,6 +5187,62 @@ void test.suite("oauth server", async() => {
       const a = await setup(t, env)
 
       assert.equal((await authorize(a, "xxx", redirect)).status, 200)
+    })
+
+    void test("logs which clients use the shared client ID and omit the resource", async(t) => {
+      let out = ""
+      const a = await setup(t, env, (s) => {
+        out += s
+      })
+
+      const shared = "OAuth request with the shared client ID"
+      const missing = "OAuth request without resource"
+      const headers = {"User-Agent": `test/1.0 ${"a".repeat(300)}`}
+      const userAgent = headers["User-Agent"].slice(0, 200)
+
+      const read = async(n: number): Promise<object[]> => {
+        const parse = (): Record<string, unknown>[] => out.split("\n").slice(0, -1).map((l) => logfmt.parse(l)).filter((l) => l.level === "WRN")
+        for (let i = 0; i < 100 && parse().length < n; i += 1) {
+          await timers.setTimeout(50)
+        }
+        const ls = parse().map(({time: _t, level: _l, request_id: _r, ...o}) => o)
+        out = ""
+        return ls
+      }
+
+      const get = async(id: string, uri: string): Promise<void> => {
+        const u = endpoint(a, "/oauth/authorize")
+        u.search = new URLSearchParams({response_type: "code", client_id: id, redirect_uri: uri, ...pkce}).toString()
+        assert.equal((await fetch(u, {headers})).status, 200)
+      }
+
+      const authorizeLog = {endpoint: "/oauth/authorize", user_agent: userAgent}
+
+      await get("xxx", "https://app.example:8443/cb?secret=1")
+      assert.deepEqual(await read(2), [
+        {msg: shared, ...authorizeLog, redirect: "https://app.example:8443"},
+        {msg: missing, ...authorizeLog, redirect: "https://app.example:8443", client: "shared"},
+      ])
+
+      await get(await requestClientId(a, ["cursor://auth/cb"]), "cursor://auth/cb")
+      assert.deepEqual(await read(1), [
+        {msg: missing, ...authorizeLog, redirect: "cursor://auth", client: "registered"},
+      ])
+
+      await get("other", redirect)
+      assert.deepEqual(await read(1), [
+        {msg: missing, ...authorizeLog, redirect: "https://app.example", client: "own"},
+      ])
+
+      const tokenLog = {endpoint: "/oauth/token", user_agent: userAgent}
+
+      // The code is invalid, so the request does not reach upstream.
+      const body = new URLSearchParams({grant_type: "authorization_code", client_id: "xxx", code: "ccc", redirect_uri: redirect})
+      await checkError(await fetch(endpoint(a, "/oauth/token"), {method: "POST", headers, body}), "invalid_grant")
+      assert.deepEqual(await read(2), [
+        {msg: shared, ...tokenLog},
+        {msg: missing, ...tokenLog, redirect: "https://app.example", client: "shared"},
+      ])
     })
   })
 

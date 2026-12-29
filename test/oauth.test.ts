@@ -5240,8 +5240,21 @@ void test.suite("oauth server", async() => {
       const body = new URLSearchParams({grant_type: "authorization_code", client_id: "xxx", code: "ccc", redirect_uri: redirect})
       await checkError(await fetch(endpoint(a, "/oauth/token"), {method: "POST", headers, body}), "invalid_grant")
       assert.deepEqual(await read(2), [
-        {msg: shared, ...tokenLog},
+        {msg: shared, ...tokenLog, redirect: "https://app.example"},
         {msg: missing, ...tokenLog, redirect: "https://app.example", client: "shared"},
+      ])
+
+      body.set("resource", endpoint(a, "/mcp").href)
+      body.set("redirect_uri", `https://${"a".repeat(90000)}.example/cb`)
+      await checkError(await fetch(endpoint(a, "/oauth/token"), {method: "POST", headers, body}), "invalid_grant")
+      assert.deepEqual(await read(1), [
+        {msg: shared, ...tokenLog, redirect: `https://${"a".repeat(192)}`},
+      ])
+
+      body.append("redirect_uri", redirect)
+      await checkError(await fetch(endpoint(a, "/oauth/token"), {method: "POST", headers, body}), "invalid_request")
+      assert.deepEqual(await read(1), [
+        {msg: shared, ...tokenLog},
       ])
     })
   })

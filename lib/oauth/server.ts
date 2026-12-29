@@ -1452,6 +1452,9 @@ export class Server {
   }
 }
 
+// Anyone can send these values, so they must not inflate the log.
+const maxDetailLength = 200
+
 type ClientKind = "own" | "registered" | "shared"
 
 type RequestDetails = {
@@ -1469,12 +1472,12 @@ function describeRequest(req: express.Request, redirectUri?: string): RequestDet
   // The path and the query may contain data of the client.
   const u = r.safeNew(URL, redirectUri ?? "")
   if (!u.err) {
-    d.redirect = `${u.v.protocol}//${u.v.host}`
+    d.redirect = `${u.v.protocol}//${u.v.host}`.slice(0, maxDetailLength)
   }
 
   const a = req.headers["user-agent"]
   if (a) {
-    d.userAgent = a.slice(0, 200)
+    d.userAgent = a.slice(0, maxDetailLength)
   }
 
   return d
@@ -1719,7 +1722,8 @@ function auth(o: AuthOptions): express.Handler {
             err = new Error("Verifying client ID", {cause: v.err})
           }
         } else if (b.data.client_id === o.clientId) {
-          o.logger.warn(sharedClientIdWarning, describeRequest(req))
+          const u: unknown = req.body.redirect_uri
+          o.logger.warn(sharedClientIdWarning, describeRequest(req, typeof u === "string" ? u : undefined))
         } else {
           err = new Error("Client ID mismatch")
         }

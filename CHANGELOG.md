@@ -53,8 +53,10 @@ Changelog] format and adhering to [Semantic Versioning].
   parameter: automatically on a loopback address, and through a link on the page
   on other addresses ([258daa7]).
 - Return the error and its description to a registered client in the same way when
-  its OAuth authorization request is rejected because of `resource`, PKCE or a too
-  long `state`. Other clients still get a JSON error in the browser ([8085910]).
+  its OAuth authorization request is rejected because of `response_type`,
+  `resource`, PKCE or a too long `state`. An unsupported `response_type` is now
+  rejected with `unsupported_response_type`. Other clients still get a JSON error
+  in the browser ([8085910], [43cf99d]).
 - Fix losing the query parameters of the client `redirect_uri` in the OAuth
   authorization response ([486b273]).
 - Fix an error 500 in ONLYOFFICE Apps after the OAuth sign-in when the
@@ -717,6 +719,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[43cf99d]: https://github.com/onlyoffice/docspace-mcp/commit/43cf99da2a63c27c92bf7f8629ae22aab6f82c99/
 [8085910]: https://github.com/onlyoffice/docspace-mcp/commit/80859109051094cc98182fdb08919acb16f3f9e2/
 [d581403]: https://github.com/onlyoffice/docspace-mcp/commit/d581403960f5d9d4469fe34fb9d5018b86487e19/
 [c013032]: https://github.com/onlyoffice/docspace-mcp/commit/c013032f42e9d2b9745c823e8e7615d698533e35/

@@ -3388,29 +3388,6 @@ void test.suite("oauth server", async() => {
       assert.equal(readFields(await res.text()).csrf, f.fields.csrf)
     })
 
-    void test("limits the number of consent cookies", async(t) => {
-      const a = await setup(t, {})
-      const f = await requestConsentForm(a, new URLSearchParams())
-      const name = (i: number): string => `docspace-mcp-consent-${String(i).padStart(43, "0")}`
-
-      for (const [count, removed] of [[9, 0], [10, 1], [12, 3]]) {
-        const names = Array.from({length: count}, (_, i) => name(i))
-        const cookie = [f.cookie, "docspace-mcp-consent-other=v", ...names.map((n) => `${n}=v`)].join("; ")
-
-        const res = await submitConsent(a, {...f, cookie}, "allow")
-        assert.equal(res.status, 303)
-
-        const cs = res.headers.getSetCookie()
-        const added = cs.pop()
-        assert.ok(added)
-        assert.ok(added.startsWith("docspace-mcp-consent-"))
-        assert.ok(added.includes("; Max-Age=3600; "))
-        assert.deepEqual(cs, names.slice(0, removed).map((n) => {
-          return `${n}=; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT; HttpOnly; SameSite=Lax`
-        }))
-      }
-    })
-
     void test.suite("cookies", () => {
       const ta: [string, string, string][] = [
         ["http://mcp.example/", "", "; Path=/; HttpOnly; SameSite=Lax"],
@@ -3434,6 +3411,29 @@ void test.suite("oauth server", async() => {
           assert.ok(c.startsWith(`${prefix}docspace-mcp-consent-`))
           assert.ok(c.includes("; Max-Age=3600; "))
           assert.ok(c.replace(/ Max-Age=3600;| Expires=[^;]*;/g, "").endsWith(attributes))
+        })
+
+        void test(`limits the number of consent cookies for ${url}`, async(t) => {
+          const a = await setup(t, {DOCSPACE_SERVER_BASE_URL: url})
+          const f = await requestConsentForm(a, new URLSearchParams())
+          const name = (i: number): string => `${prefix}docspace-mcp-consent-${String(i).padStart(43, "0")}`
+
+          for (const [count, removed] of [[9, 0], [10, 1], [12, 3]]) {
+            const names = Array.from({length: count}, (_, i) => name(i))
+            const cookie = [f.cookie, `${prefix}docspace-mcp-consent-other=v`, ...names.map((n) => `${n}=v`)].join("; ")
+
+            const res = await submitConsent(a, {...f, cookie}, "allow")
+            assert.equal(res.status, 303)
+
+            const cs = res.headers.getSetCookie()
+            const added = cs.pop()
+            assert.ok(added)
+            assert.ok(added.startsWith(`${prefix}docspace-mcp-consent-`))
+            assert.ok(added.includes("; Max-Age=3600; "))
+            assert.deepEqual(cs, names.slice(0, removed).map((n) => {
+              return `${n}=${attributes.replace("; Path=/;", "; Path=/; Expires=Thu, 01 Jan 1970 00:00:00 GMT;")}`
+            }))
+          }
         })
       }
     })

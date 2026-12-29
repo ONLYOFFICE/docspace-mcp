@@ -4543,6 +4543,26 @@ void test.suite("oauth server", async() => {
         assert.notEqual(b.client_id, "test")
       })
 
+      void test("registers clients as public", async(t) => {
+        const a = await setup(t, e)
+
+        const ta: object[] = [
+          {},
+          {token_endpoint_auth_method: "client_secret_basic"},
+          {client_secret: "test", client_secret_expires_at: 0},
+        ]
+
+        for (const o of ta) {
+          const res = await requestRegister(a, {...o, redirect_uris: ["https://app.example/cb"]})
+          assert.equal(res.status, 201)
+
+          const b = await res.json() as Record<string, unknown>
+          assert.equal(b.token_endpoint_auth_method, "none")
+          assert.ok(!("client_secret" in b))
+          assert.ok(!("client_secret_expires_at" in b))
+        }
+      })
+
       void test("accepts an encoded number sign in the redirect URI", async(t) => {
         const a = await setup(t, e)
         const res = await requestRegister(a, {redirect_uris: ["https://app.example/cb?a=%23"]})

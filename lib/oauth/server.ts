@@ -1063,13 +1063,18 @@ export class Server {
 
     // Per RFC 7591, client_id is the only required field in the registration
     // response. However, some clients expect the server to echo back the
-    // registration request data. To ensure compatibility, we return the entire
-    // request body along with the assigned client_id.
+    // registration request data. To ensure compatibility, we return the request
+    // body, except for the client credentials, along with the assigned client_id.
 
     const ob: RegisterResponse = {
       ...ib.data,
       client_id: id.v,
+      // No secret is issued, and clients follow the method from the response.
+      token_endpoint_auth_method: "none",
     }
+
+    delete ob.client_secret
+    delete ob.client_secret_expires_at
 
     res.status(201)
     res.json(ob)

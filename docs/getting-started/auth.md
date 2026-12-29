@@ -109,7 +109,9 @@ a warning about each such replacement.
 
 This is temporary. A future version, released at least 60 days after 3.6.0, will
 reject these tokens, and clients that still use them will have to sign in again.
-By default, ONLYOFFICE Apps refresh tokens expire after 60 days.
+By default, ONLYOFFICE Apps refresh tokens expire after 60 days. To avoid
+repeated sign-ins, run 3.6.0 or later for at least 60 days before upgrading to
+that version.
 
 ## PKCE
 

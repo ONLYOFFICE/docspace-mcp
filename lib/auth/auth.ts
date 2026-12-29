@@ -191,8 +191,11 @@ export class AuthManager {
           return
         }
 
+        // No resource_metadata here: it would send the client to the OAuth
+        // sign-in, but OAuth tokens are rejected together with a base URL.
+        res.set("WWW-Authenticate", "Bearer")
         const err = new Error("Base URL without credentials")
-        end(res, 400, err)
+        end(res, 401, err)
         return
       }
 

@@ -9,10 +9,11 @@ Changelog] format and adhering to [Semantic Versioning].
 
 - Reject OAuth authorization requests whose `redirect_uri` is not a valid URL,
   uses the `javascript`, `data`, `vbscript`, `file`, `blob`, `ftp`, `ws` or
-  `wss` scheme, or uses HTTP with a host other than a loopback address. The MCP
-  specification requires redirect URIs to use HTTPS or a loopback address. The
-  OAuth callback endpoint applies the same check before redirecting to the
-  client ([0257f13], [8231c22], [ca7747f]).
+  `wss` scheme, or uses HTTP with a host other than a loopback address, because
+  the MCP specification requires HTTPS for such addresses. Custom URL schemes of
+  applications, such as `cursor://` or `vscode://`, are still accepted. The OAuth
+  callback endpoint applies the same check before redirecting to the client
+  ([0257f13], [8231c22], [ca7747f]).
 - Reject a `redirect_uri` with a fragment in OAuth registration and authorization
   requests, as [RFC 6749] requires ([d85c2f2]).
 - Reject OAuth access tokens that were issued before this version, because they

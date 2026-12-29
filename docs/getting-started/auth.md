@@ -100,6 +100,17 @@ protects the user:
   MCP server logs a warning about such requests. A future version will reject
   them.
 
+## Refresh tokens issued before version 3.6.0
+
+Since version 3.6.0, the MCP server encrypts refresh tokens and binds them to the
+client. Refresh tokens issued by earlier versions are still accepted from any
+client and replaced with encrypted ones at the first refresh. The MCP server logs
+a warning about each such replacement.
+
+This is temporary. A future version, released at least 60 days after 3.6.0, will
+reject these tokens, and clients that still use them will have to sign in again.
+By default, ONLYOFFICE Apps refresh tokens expire after 60 days.
+
 ## PKCE
 
 MCP clients that connect without a client secret must use PKCE with the `S256`

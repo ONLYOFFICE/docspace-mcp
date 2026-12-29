@@ -33,6 +33,7 @@ import {
   AuthorizeErrorResponseSchema,
   AuthorizeRequestSchema,
   AuthorizeResponseSchema,
+  AuthorizeTargetSchema,
   ClientCredentialsSchema,
   ClientPasswordSchema,
   ConsentRequestSchema,
@@ -603,9 +604,9 @@ export class Server {
    * {@link https://www.rfc-editor.org/rfc/rfc6749#section-3.1 | RFC 6749 Reference}
    */
   private handleAuthorize(req: express.Request, res: express.Response): void {
-    const iq = AuthorizeRequestSchema.safeParse(req.query)
-    if (!iq.success) {
-      const err = new Error("Parsing query", {cause: iq.error})
+    const it = AuthorizeTargetSchema.safeParse(req.query)
+    if (!it.success) {
+      const err = new Error("Parsing query", {cause: it.error})
       const er: ErrorResponse = {
         error: "invalid_request",
         error_description: errors.format(err),
@@ -615,7 +616,7 @@ export class Server {
       return
     }
 
-    if (!iq.data.redirect_uri) {
+    if (!it.data.redirect_uri) {
       const err = new Error("No redirect URI")
       const er: ErrorResponse = {
         error: "invalid_request",
@@ -626,7 +627,7 @@ export class Server {
       return
     }
 
-    const cu = checkRedirectUri(iq.data.redirect_uri)
+    const cu = checkRedirectUri(it.data.redirect_uri)
     if (cu.err) {
       const err = new Error("Checking redirect URI", {cause: cu.err})
       const er: ErrorResponse = {
@@ -638,18 +639,30 @@ export class Server {
       return
     }
 
-    if (!this.acceptClient(res, iq.data.client_id, iq.data.redirect_uri)) {
+    if (!this.acceptClient(res, it.data.client_id, it.data.redirect_uri)) {
       return
     }
 
-    if (this.clientId && iq.data.client_id === this.clientId) {
+    if (this.clientId && it.data.client_id === this.clientId) {
       this.logger.warn(sharedClientIdWarning)
     }
 
     const ar: AcceptedRequest = {
-      client_id: iq.data.client_id,
-      redirect_uri: iq.data.redirect_uri,
-      state: iq.data.state,
+      client_id: it.data.client_id,
+      redirect_uri: it.data.redirect_uri,
+      state: it.data.state,
+    }
+
+    const rt = req.query.response_type
+    if (typeof rt === "string" && rt !== "" && rt !== "code") {
+      this.rejectAccepted(res, ar, "unsupported_response_type", new Error("Response type must be code"))
+      return
+    }
+
+    const iq = AuthorizeRequestSchema.safeParse(req.query)
+    if (!iq.success) {
+      this.rejectAccepted(res, ar, "invalid_request", new Error("Parsing query", {cause: iq.error}))
+      return
     }
 
     const rc = this.checkResource(iq.data.resource)
@@ -674,7 +687,7 @@ export class Server {
 
     // Checked here as well so that the user does not approve a request that cannot
     // be completed.
-    const se = this.encodeState(iq.data, iq.data.redirect_uri, sha256(""))
+    const se = this.encodeState(iq.data, ar.redirect_uri, sha256(""))
     if (se.err) {
       this.rejectAccepted(res, ar, stateErrorCode(se.err), se.err)
       return
@@ -690,7 +703,7 @@ export class Server {
     const po: ConsentPageOptions = {
       action: this.consentUrl,
       clientId: iq.data.client_id,
-      redirectUri: iq.data.redirect_uri,
+      redirectUri: ar.redirect_uri,
       state: iq.data.state ?? "",
       codeChallenge: iq.data.code_challenge ?? "",
       csrf,

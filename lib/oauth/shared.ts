@@ -80,7 +80,7 @@ export const ResourceSchema = z.union([z.string(), z.array(z.string())])
 /**
  * {@link https://www.rfc-editor.org/rfc/rfc7636#section-4.2 | RFC 7636 Reference}
  */
-export const CodeChallengeSchema = z.string().regex(/^[\w-]{43}$/)
+export const CodeChallengeSchema = z.string().regex(/^[\w-]{43}$/, "Must be 43 base64url characters without padding")
 
 /**
  * {@link https://www.rfc-editor.org/rfc/rfc7636#section-4.1 | RFC 7636 Reference}
@@ -106,6 +106,15 @@ export const AuthorizeRequestSchema = z.object({
   resource: ResourceSchema.optional(),
   code_challenge: omittable(CodeChallengeSchema),
   code_challenge_method: z.string().optional(),
+})
+
+/**
+ * The part of {@link AuthorizeRequestSchema} needed to return errors to the client.
+ */
+export const AuthorizeTargetSchema = AuthorizeRequestSchema.pick({
+  client_id: true,
+  redirect_uri: true,
+  state: true,
 })
 
 export const ConsentRequestSchema = z.object({

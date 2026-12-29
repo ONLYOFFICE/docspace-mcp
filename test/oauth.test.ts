@@ -2856,7 +2856,6 @@ void test.suite("oauth server", async() => {
         const eb: object = {
           error: "invalid_request",
           error_description: "Parsing query\n" +
-            '\t\tresponse_type: invalid_value Invalid input: expected "code"\n' +
             "\t\tclient_id: invalid_type Invalid input: expected string, received undefined",
         }
 
@@ -2873,6 +2872,7 @@ void test.suite("oauth server", async() => {
 
         q.set("response_type", "invalid")
         q.set("client_id", "xxx")
+        q.set("redirect_uri", "http://localhost:8030")
 
         u.v.search = q.toString()
 
@@ -2885,9 +2885,8 @@ void test.suite("oauth server", async() => {
         assert.ok(ab.err === undefined)
 
         const eb: object = {
-          error: "invalid_request",
-          error_description: "Parsing query\n" +
-            '\t\tresponse_type: invalid_value Invalid input: expected "code"',
+          error: "unsupported_response_type",
+          error_description: "Response type must be code",
         }
 
         assert.deepEqual(ab.v, eb)
@@ -4640,6 +4639,28 @@ void test.suite("oauth server", async() => {
       return await fetch(u, {redirect: "manual"})
     }
 
+    void test("rejects a repeated parameter", async(t) => {
+      const a = await setup(t, env)
+      const uri = "http://127.0.0.1/cb"
+      const id = await requestClientId(a, [uri])
+
+      const send = async(name: string): Promise<Response> => {
+        const u = endpoint(a, "/oauth/authorize")
+        const q = new URLSearchParams({response_type: "code", client_id: id, redirect_uri: uri, ...pkce})
+        q.append(name, "a")
+        q.append(name, "b")
+        u.search = q.toString()
+        return await fetch(u, {redirect: "manual"})
+      }
+
+      const l = parseFetchLocation(await send("scope"))
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.searchParams.get("error"), "invalid_request")
+
+      // It is unclear which state the client expects.
+      await checkError(await send("state"), "invalid_request")
+    })
+
     const setupUpstream = async(t: test.TestContext): Promise<[net.AddressInfo, Record<string, string>[]]> => {
       const [hs, ha] = await setupHttp(t)
 
@@ -4726,6 +4747,24 @@ void test.suite("oauth server", async() => {
         description: "Code challenge method must be S256",
       },
       {
+        name: "padded code challenge",
+        query: {...pkce, code_challenge: `${pkce.code_challenge}=`},
+        error: "invalid_request",
+        description: "Parsing query: code_challenge: invalid_format Must be 43 base64url characters without padding",
+      },
+      {
+        name: "no response type",
+        query: {...pkce, response_type: ""},
+        error: "invalid_request",
+        description: "Parsing query: response_type: invalid_value Invalid input: expected 'code'",
+      },
+      {
+        name: "unsupported response type",
+        query: {...pkce, response_type: "token"},
+        error: "unsupported_response_type",
+        description: "Response type must be code",
+      },
+      {
         name: "no code challenge",
         query: {},
         error: "invalid_request",
@@ -4768,7 +4807,7 @@ void test.suite("oauth server", async() => {
 
           for (const uri of redirects) {
             const b = await checkErrorPage(await authorize(a, id, uri, q), error)
-            assert.ok(b.includes(`Reason: ${description}`))
+            assert.ok(b.includes(`Reason: ${description.replaceAll("'", "&#39;")}`))
           }
         })
 

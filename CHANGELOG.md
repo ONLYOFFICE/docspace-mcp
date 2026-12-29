@@ -39,6 +39,10 @@ Changelog] format and adhering to [Semantic Versioning].
   [`DOCSPACE_SERVER_BASE_URL`] changes. Clients then get `invalid_client` and have
   to register again. The shared client ID is still accepted and logged as a
   warning, and a future version will reject it ([7068e31]).
+- Add the endpoint, the `User-Agent` and the origin of the `redirect_uri`, when it
+  is known, to the log warnings about OAuth requests with the shared client ID or
+  without `resource`. The latter also tell whether the client is registered, uses
+  the shared client ID or its own OAuth application ([f70f4d8]).
 - Add the `iss` parameter ([RFC 9207]) to the OAuth authorization response
   ([34e3afb]).
 
@@ -721,6 +725,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[f70f4d8]: https://github.com/onlyoffice/docspace-mcp/commit/f70f4d89cd864f3f4262c7cf8ad218c032d0726e/
 [03f4a3f]: https://github.com/onlyoffice/docspace-mcp/commit/03f4a3f1ca790326026a2902fa0c5747675eedcb/
 [43cf99d]: https://github.com/onlyoffice/docspace-mcp/commit/43cf99da2a63c27c92bf7f8629ae22aab6f82c99/
 [8085910]: https://github.com/onlyoffice/docspace-mcp/commit/80859109051094cc98182fdb08919acb16f3f9e2/

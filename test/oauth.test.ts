@@ -4569,13 +4569,25 @@ void test.suite("oauth server", async() => {
         assert.equal(res.status, 201)
       })
 
-      void test("rejects missing, unsafe and too long redirect URIs", async(t) => {
-        const a = await setup(t, {...e, DOCSPACE_SERVER_RATE_LIMITS_OAUTH_REGISTER_CAPACITY: 0})
+      void test("rejects a body without a list of redirect URIs", async(t) => {
+        const a = await setup(t, e)
 
         const ta: object[] = [
+          [],
           {},
           {redirect_uris: []},
           {redirect_uris: "https://app.example/cb"},
+        ]
+
+        for (const tt of ta) {
+          await checkError(await requestRegister(a, tt), "invalid_client_metadata")
+        }
+      })
+
+      void test("rejects unsafe and too long redirect URIs", async(t) => {
+        const a = await setup(t, {...e, DOCSPACE_SERVER_RATE_LIMITS_OAUTH_REGISTER_CAPACITY: 0})
+
+        const ta: object[] = [
           {redirect_uris: ["https://app.example/cb", "javascript:alert(1)"]},
           {redirect_uris: ["http://app.example/cb"]},
           {redirect_uris: ["not a url"]},

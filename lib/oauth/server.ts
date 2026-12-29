@@ -1041,7 +1041,7 @@ export class Server {
     if (!ib.success) {
       const err = new Error("Parsing body", {cause: ib.error})
       const er: ErrorResponse = {
-        error: "invalid_redirect_uri",
+        error: "invalid_client_metadata",
         error_description: errors.format(err),
       }
       res.status(400)

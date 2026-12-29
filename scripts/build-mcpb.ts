@@ -36,6 +36,7 @@ async function main(): Promise<void> {
         description: o.description,
         required: false,
         default: o.default,
+        sensitive: o.sensitive,
       }
     }
   }

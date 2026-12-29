@@ -93,6 +93,7 @@ void test.suite("mcpb manifest", () => {
           description: i.description,
           required: false,
           default: i.default,
+          sensitive: i.sensitive,
         }
       }
     }

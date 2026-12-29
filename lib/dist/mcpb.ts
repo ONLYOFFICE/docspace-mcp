@@ -11,6 +11,7 @@ export const ManifestOptionSchema = z.object({
   description: z.string(),
   required: z.boolean(),
   default: z.unknown(),
+  sensitive: z.boolean(),
 })
 
 export const ManifestToolSchema = z.object({

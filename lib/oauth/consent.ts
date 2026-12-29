@@ -35,8 +35,11 @@ function isWeb(u: URL): boolean {
 
 function addressTile(u: URL): string {
   let name = u.host
+  let uri = `<p class="uri">${escapeHtml(u.href)}</p>\n`
   if (!isWeb(u)) {
-    name = `${u.protocol}//`
+    // Some schemes open websites, so the scheme alone would hide the real address.
+    name = u.href
+    uri = ""
   }
 
   let icon = siteIcon
@@ -50,8 +53,7 @@ function addressTile(u: URL): string {
 ${icon}
 <div>
 <p class="name">${escapeHtml(name)}</p>
-${note}<p class="uri">${escapeHtml(u.href)}</p>
-</div>
+${note}${uri}</div>
 </section>`
 }
 

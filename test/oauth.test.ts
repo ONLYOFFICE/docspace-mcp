@@ -2951,17 +2951,17 @@ void test.suite("oauth server", async() => {
       void test("does not mark other schemes as applications on this computer", async(t) => {
         const a = await setup(t, {})
 
-        const ta: [string, string][] = [
-          ["cursor://anysphere.cursor-mcp/oauth/callback", "cursor://"],
-          ["cursor://localhost/callback", "cursor://"],
-          ["microsoft-edge:https://attacker.example/callback", "microsoft-edge://"],
+        const ta = [
+          "cursor://anysphere.cursor-mcp/oauth/callback",
+          "cursor://localhost/callback",
+          "microsoft-edge:https://attacker.example/callback",
         ]
 
-        for (const [v, name] of ta) {
+        for (const v of ta) {
           const res = await requestAuthorize(a, v, [])
           const b = await res.text()
-          assert.ok(b.includes(`<p class="name">${name}</p>`), v)
-          assert.ok(b.includes(`<p class="uri">${v}</p>`), v)
+          assert.ok(b.includes(`<p class="name">${v}</p>`), v)
+          assert.ok(!b.includes('<p class="uri">'), v)
           assert.ok(b.includes("trust this address"), v)
           assert.ok(!b.includes("on this computer"), v)
         }

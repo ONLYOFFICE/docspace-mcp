@@ -17,6 +17,7 @@ import {consentPage, consentPageHeaders, isLocalRedirectUri, refusalPage} from "
 import {proxyError} from "./internal.ts"
 import {InvalidClientIdError, isRegistered, matchRedirectUri} from "./registration.ts"
 import {checkRedirectUri, checkResource, resourceIdentifier} from "./resource.ts"
+import {isSealed} from "./sealer.ts"
 import type {
   AuthorizeRequest,
   AuthorizeResponse,
@@ -1249,6 +1250,14 @@ export class Server {
       res.status(code)
       res.json(er)
       return
+    }
+
+    // Invalid tokens are not logged, because anyone can send them.
+    if (ib.data.grant_type === "refresh_token" && !isSealed("refresh", ib.data.refresh_token)) {
+      this.logger.warn("OAuth refresh token issued before the encryption", {
+        ...describeRequest(req),
+        client: this.clientKind(req[authKey].presentedId),
+      })
     }
 
     const [td] = ct.v

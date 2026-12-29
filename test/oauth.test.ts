@@ -6091,6 +6091,52 @@ void test.suite("oauth server", async() => {
         assert.deepEqual(tokens, ["www", "www"])
       })
 
+      void test("logs the exchange of a token issued before the encryption", async(t) => {
+        const [hs, ha] = await setupHttp(t)
+
+        hs.on("request", (req, res) => {
+          void (async() => {
+            const f = await readHttpForm(req)
+            assert.ok(f.err === undefined)
+            if (f.v.refresh_token === "invalid") {
+              res.writeHead(400, {"Content-Type": "application/json"})
+              res.end(JSON.stringify({error: "invalid_grant"}))
+              return
+            }
+            await sendAccessToken(req, res)
+          })()
+        })
+
+        let out = ""
+        const a = await setup(t, {DOCSPACE_OAUTH_BASE_URL: `http://[${ha.address}]:${ha.port}/`}, (s) => {
+          out += s
+        })
+
+        const msg = "OAuth refresh token issued before the encryption"
+        const read = (): Record<string, unknown>[] => out.split("\n").slice(0, -1).map((l) => logfmt.parse(l)).filter((l) => l.msg === msg)
+
+        const send = async(token: string): Promise<number> => {
+          const res = await fetch(endpoint(a, "/oauth/token"), {
+            method: "POST",
+            headers: {"User-Agent": "test/1.0"},
+            body: new URLSearchParams({grant_type: "refresh_token", client_id: "other", client_secret: "sss", refresh_token: token}),
+          })
+          return res.status
+        }
+
+        assert.equal(await send("invalid"), 400)
+        assert.equal(await send(sealRefresh(sealer(a), "www", "other")), 200)
+        assert.equal(await send("legacy-value"), 200)
+
+        for (let i = 0; i < 100 && read().length === 0; i += 1) {
+          await timers.setTimeout(50)
+        }
+
+        const ls = read().map(({time: _t, level: _l, request_id: _r, ...o}) => o)
+        assert.deepEqual(ls, [{msg, endpoint: "/oauth/token", user_agent: "test/1.0", client: "own"}])
+        assert.ok(!out.includes("legacy-value"))
+      })
+
       void test("rejects a token sealed for another server or purpose", async(t) => {
         const a = await setup(t, {})
 

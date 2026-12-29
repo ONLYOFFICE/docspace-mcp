@@ -79,6 +79,9 @@ scheme such as `cursor://`, the page offers a link back to the application,
 because anyone can register an address. Clients whose redirect URIs are not
 checked are not notified.
 
+Registered clients are notified in the same way when the MCP server rejects their
+authorization request, for example because of a wrong `resource` or missing PKCE.
+
 ## Redirect URIs
 
 The client ID issued at registration contains the encrypted redirect URIs of the

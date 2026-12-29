@@ -366,6 +366,21 @@ async function checkError(res: Response, error: string, status = 400): Promise<v
   assert.partialDeepStrictEqual(b.v, {error})
 }
 
+async function checkErrorPage(res: Response, error: string): Promise<string> {
+  assert.equal(res.status, 400)
+  assert.equal(res.headers.get("Location"), null)
+  assert.ok(res.headers.get("Content-Security-Policy"))
+
+  const b = await res.text()
+  assert.ok(b.includes("Sign-in failed"))
+
+  const h = /<a href="([^"]*)">/.exec(b)
+  assert.ok(h)
+  assert.ok(h[1].includes(`error=${error}&#38;`), h[1])
+
+  return b
+}
+
 function checkJwtAlg(t: string, alg: jwt.Algorithm, k: string): void {
   if (alg === "none") {
     const o: jwt.DecodeOptions = {
@@ -2841,7 +2856,6 @@ void test.suite("oauth server", async() => {
         const eb: object = {
           error: "invalid_request",
           error_description: "Parsing query\n" +
-            '\t\tresponse_type: invalid_value Invalid input: expected "code"\n' +
             "\t\tclient_id: invalid_type Invalid input: expected string, received undefined",
         }
 
@@ -2858,6 +2872,7 @@ void test.suite("oauth server", async() => {
 
         q.set("response_type", "invalid")
         q.set("client_id", "xxx")
+        q.set("redirect_uri", "http://localhost:8030")
 
         u.v.search = q.toString()
 
@@ -2870,9 +2885,8 @@ void test.suite("oauth server", async() => {
         assert.ok(ab.err === undefined)
 
         const eb: object = {
-          error: "invalid_request",
-          error_description: "Parsing query\n" +
-            '\t\tresponse_type: invalid_value Invalid input: expected "code"',
+          error: "unsupported_response_type",
+          error_description: "Response type must be code",
         }
 
         assert.deepEqual(ab.v, eb)
@@ -4625,6 +4639,43 @@ void test.suite("oauth server", async() => {
       return await fetch(u, {redirect: "manual"})
     }
 
+    void test("separates several errors in the description", async(t) => {
+      const a = await setup(t, env)
+      const uri = "http://127.0.0.1/cb"
+      const id = await requestClientId(a, [uri])
+
+      const res = await authorize(a, id, uri, {...pkce, code_challenge: `${pkce.code_challenge}=`, response_type: ""})
+      const l = parseFetchLocation(res)
+      assert.ok(l.err === undefined)
+      assert.equal(
+        l.v.searchParams.get("error_description"),
+        "Parsing query: response_type: invalid_value Invalid input: expected 'code'; " +
+        "code_challenge: invalid_format Must be 43 base64url characters without padding",
+      )
+    })
+
+    void test("rejects a repeated parameter", async(t) => {
+      const a = await setup(t, env)
+      const uri = "http://127.0.0.1/cb"
+      const id = await requestClientId(a, [uri])
+
+      const send = async(name: string): Promise<Response> => {
+        const u = endpoint(a, "/oauth/authorize")
+        const q = new URLSearchParams({response_type: "code", client_id: id, redirect_uri: uri, ...pkce})
+        q.append(name, "a")
+        q.append(name, "b")
+        u.search = q.toString()
+        return await fetch(u, {redirect: "manual"})
+      }
+
+      const l = parseFetchLocation(await send("scope"))
+      assert.ok(l.err === undefined)
+      assert.equal(l.v.searchParams.get("error"), "invalid_request")
+
+      // It is unclear which state the client expects.
+      await checkError(await send("state"), "invalid_request")
+    })
+
     const setupUpstream = async(t: test.TestContext): Promise<[net.AddressInfo, Record<string, string>[]]> => {
       const [hs, ha] = await setupHttp(t)
 
@@ -4691,12 +4742,103 @@ void test.suite("oauth server", async() => {
       for (const tt of ta) {
         const res = await authorize(a, id, redirect, tt)
         assert.equal(res.headers.get("Set-Cookie"), null)
-        assert.match(await res.clone().text(), /PKCE is required/)
-        await checkError(res, "invalid_request")
+        assert.match(await checkErrorPage(res, "invalid_request"), /PKCE is required/)
       }
 
       assert.equal((await authorize(a, id, redirect)).status, 200)
     })
+
+    const rejected: {name: string, query: Record<string, string>, error: string, description: string}[] = [
+      {
+        name: "foreign resource",
+        query: {...pkce, resource: "https://attacker.example/mcp"},
+        error: "invalid_target",
+        description: "Checking resource: Resource is not served by this server",
+      },
+      {
+        name: "plain code challenge",
+        query: {...pkce, code_challenge_method: "plain"},
+        error: "invalid_request",
+        description: "Code challenge method must be S256",
+      },
+      {
+        name: "padded code challenge",
+        query: {...pkce, code_challenge: `${pkce.code_challenge}=`},
+        error: "invalid_request",
+        description: "Parsing query: code_challenge: invalid_format Must be 43 base64url characters without padding",
+      },
+      {
+        name: "no response type",
+        query: {...pkce, response_type: ""},
+        error: "invalid_request",
+        description: "Parsing query: response_type: invalid_value Invalid input: expected 'code'",
+      },
+      {
+        name: "unsupported response type",
+        query: {...pkce, response_type: "token"},
+        error: "unsupported_response_type",
+        description: "Response type must be code",
+      },
+      {
+        name: "no code challenge",
+        query: {},
+        error: "invalid_request",
+        description: "PKCE is required for registered clients, code challenge is missing",
+      },
+      {
+        name: "too long state",
+        query: {...pkce, state: "s".repeat(1500)},
+        error: "invalid_request",
+        description: "Redirect URI and state are too long",
+      },
+    ]
+
+    for (const {name, query, error, description} of rejected) {
+      void test.suite(`rejected request: ${name}`, () => {
+        const q = {state: "sss", ...query}
+
+        void test("returns the error to an application on this computer", async(t) => {
+          const a = await setup(t, env)
+          const id = await requestClientId(a, ["http://127.0.0.1/cb"])
+
+          const res = await authorize(a, id, "http://127.0.0.1:5000/cb", q)
+          assert.equal(res.status, 303)
+
+          const l = parseFetchLocation(res)
+          assert.ok(l.err === undefined)
+          assert.equal(l.v.origin + l.v.pathname, "http://127.0.0.1:5000/cb")
+          assert.deepEqual(Object.fromEntries(l.v.searchParams), {
+            error,
+            error_description: description,
+            iss: endpoint(a, "/").origin,
+            state: q.state,
+          })
+        })
+
+        void test("asks the user before returning to other addresses", async(t) => {
+          const a = await setup(t, env)
+          const redirects = [redirect, "cursor://auth/callback"]
+          const id = await requestClientId(a, redirects)
+
+          for (const uri of redirects) {
+            const b = await checkErrorPage(await authorize(a, id, uri, q), error)
+            assert.ok(b.includes(`Reason: ${description.replaceAll("'", "&#39;")}`))
+          }
+        })
+
+        void test("does not return to unregistered addresses", async(t) => {
+          const a = await setup(t, env)
+          const id = await requestClientId(a, [redirect])
+
+          await checkError(await authorize(a, id, "http://127.0.0.1:5000/cb", q), "invalid_request")
+
+          // Clients without registration may omit PKCE.
+          if (name !== "no code challenge") {
+            await checkError(await authorize(a, "xxx", "http://127.0.0.1:5000/cb", q), error)
+          }
+        })
+      })
+    }
 
     void test("does not require PKCE before the consent page from other clients", async(t) => {
       const a = await setup(t, env)
@@ -4945,11 +5087,11 @@ void test.suite("oauth server", async() => {
       for (const tt of ta) {
         const u = endpoint(a, "/oauth/authorize")
         u.search = new URLSearchParams({response_type: "code", client_id: id, ...pkce, ...tt}).toString()
-        await checkError(await fetch(u, {redirect: "manual"}), "invalid_request")
+        await checkErrorPage(await fetch(u, {redirect: "manual"}), "invalid_request")
 
         const c = await requestConsentForm(a, new URLSearchParams({client_id: id, redirect_uri: redirect, ...pkce}))
         Object.assign(c.fields, tt)
-        await checkError(await submitConsent(a, c, "allow"), "invalid_request")
+        await checkErrorPage(await submitConsent(a, c, "allow"), "invalid_request")
       }
 
       const p = await approve(a, new URLSearchParams({client_id: id, redirect_uri: redirect, state: "s".repeat(1000), ...pkce}))

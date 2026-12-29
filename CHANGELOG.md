@@ -123,6 +123,9 @@ After upgrading a server with OAuth:
   credentials. The response now has the `WWW-Authenticate: Bearer` header, so that
   clients that first connect without a key can tell that one is required
   ([fc00c48]).
+- Fix the API key not being marked as sensitive in the MCP bundle (`.mcpb`), so
+  that applications such as Claude Desktop showed it as plain text in the
+  extension settings ([c215c2b]).
 
 ### Security
 
@@ -760,6 +763,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[c215c2b]: https://github.com/onlyoffice/docspace-mcp/commit/c215c2b411ed4645f6cb434a6cbdfc9339097923/
 [fc00c48]: https://github.com/onlyoffice/docspace-mcp/commit/fc00c48a6a4393dee6fd8024c33fe55f662ac6d7/
 [be21349]: https://github.com/onlyoffice/docspace-mcp/commit/be21349d1be77d0cd73905372b505f2a4e06b6c6/
 [4f32d6e]: https://github.com/onlyoffice/docspace-mcp/commit/4f32d6edc8ce00bdd8d9aeb703582354f4db4161/

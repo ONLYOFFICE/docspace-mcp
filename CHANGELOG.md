@@ -58,6 +58,10 @@ Changelog] format and adhering to [Semantic Versioning].
   `redirect_uri` and `state` of the client are too long. Such requests are now
   rejected with `invalid_request` before the consent page
   ([86599bf]).
+- Fix returning the requested `token_endpoint_auth_method` and `client_secret` in
+  the OAuth registration response, although the server does not issue a secret.
+  Clients that requested `client_secret_basic` could fail to obtain a token. The
+  method in the response is now always `none` ([d581403]).
 - Fix starting on the stdio transport without any message when the configuration
   of an HTTP server is invalid. The server now writes the reason to stderr and
   exits with code 1. An unknown value of [`DOCSPACE_TRANSPORT`] is handled in the
@@ -710,6 +714,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[d581403]: https://github.com/onlyoffice/docspace-mcp/commit/d581403960f5d9d4469fe34fb9d5018b86487e19/
 [c013032]: https://github.com/onlyoffice/docspace-mcp/commit/c013032f42e9d2b9745c823e8e7615d698533e35/
 [6055e36]: https://github.com/onlyoffice/docspace-mcp/commit/6055e3685689ac04ee2c3c4216149490d7c73ec4/
 [ef644ae]: https://github.com/onlyoffice/docspace-mcp/commit/ef644aefd8acc5909ce144d22a02a44bdefd85d1/

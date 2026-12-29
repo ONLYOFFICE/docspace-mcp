@@ -28,7 +28,10 @@ Changelog] format and adhering to [Semantic Versioning].
   clients. Token requests with a `code_verifier` that does not match the
   [RFC 7636] format are rejected as well ([34e3afb], [f315fae]).
 - Require cookies for the OAuth sign-in and complete it only in the browser where
-  access was allowed on the consent page ([72aafaf]).
+  access was allowed on the consent page ([72aafaf]). A browser keeps up to 10
+  unfinished sign-ins. Starting another one cancels the oldest, so that the
+  cookies of abandoned sign-ins do not exceed the header size limit
+  ([be21349]).
 - Require [`DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`] or
   [`DOCSPACE_OAUTH_CLIENT_SECRET`] when OAuth is enabled, even if the signing of
   access tokens is disabled, because the key is also used for encryption
@@ -730,6 +733,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[be21349]: https://github.com/onlyoffice/docspace-mcp/commit/be21349d1be77d0cd73905372b505f2a4e06b6c6/
 [4f32d6e]: https://github.com/onlyoffice/docspace-mcp/commit/4f32d6edc8ce00bdd8d9aeb703582354f4db4161/
 [25f8d91]: https://github.com/onlyoffice/docspace-mcp/commit/25f8d913529e8122b3abe412c5ece3f37df542c9/
 [f70f4d8]: https://github.com/onlyoffice/docspace-mcp/commit/f70f4d89cd864f3f4262c7cf8ad218c032d0726e/

@@ -118,6 +118,11 @@ After upgrading a server with OAuth:
   Inspector with a direct connection. The `MCP-Protocol-Version` header, which
   clients send after the initialization, is now allowed in CORS requests
   ([c013032]).
+- Fix responding with 400 instead of 401 to requests that specify a base URL in
+  the `base_url` query parameter or the `X-Mcp-Base-Url` header but have no
+  credentials. The response now has the `WWW-Authenticate: Bearer` header, so that
+  clients that first connect without a key can tell that one is required
+  ([fc00c48]).
 
 ### Security
 
@@ -755,6 +760,7 @@ There are no noticeable changes in version [3.0.1].
 [0.1.1]: https://github.com/onlyoffice/docspace-mcp/compare/v0.1.0...v0.1.1/
 [0.1.0]: https://github.com/onlyoffice/docspace-mcp/releases/tag/v0.1.0/
 
+[fc00c48]: https://github.com/onlyoffice/docspace-mcp/commit/fc00c48a6a4393dee6fd8024c33fe55f662ac6d7/
 [be21349]: https://github.com/onlyoffice/docspace-mcp/commit/be21349d1be77d0cd73905372b505f2a4e06b6c6/
 [4f32d6e]: https://github.com/onlyoffice/docspace-mcp/commit/4f32d6edc8ce00bdd8d9aeb703582354f4db4161/
 [25f8d91]: https://github.com/onlyoffice/docspace-mcp/commit/25f8d913529e8122b3abe412c5ece3f37df542c9/

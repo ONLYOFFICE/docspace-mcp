@@ -5,6 +5,28 @@ Changelog] format and adhering to [Semantic Versioning].
 
 ## [3.6.0] - 2026-12-28
 
+### Upgrade notes
+
+This version contains security fixes that change the behavior of HTTP servers,
+mostly those with OAuth. Before upgrading such a server:
+
+- With OAuth, make sure that the origin of [`DOCSPACE_SERVER_BASE_URL`] matches
+  the public address of the server. Otherwise, clients that send `resource` get
+  `invalid_target` and cannot sign in.
+- With OAuth, set [`DOCSPACE_OAUTH_CLIENT_SECRET`] or
+  [`DOCSPACE_OAUTH_AUTH_TOKEN_SECRET_KEY`], even if the signing of access tokens
+  is disabled.
+- Check that the configuration is valid and that all base URLs use HTTP or HTTPS.
+  A server with an invalid configuration now exits with code 1.
+
+After upgrading a server with OAuth:
+
+- Access tokens issued earlier are rejected. Clients have to refresh them or sign
+  in again. Refresh tokens issued earlier are still accepted.
+- Clients without a client secret must use PKCE with the `S256` method, and
+  dynamic registration requires valid `redirect_uris`.
+- Users need cookies enabled in the browser to sign in.
+
 ### Changed
 
 - Reject OAuth authorization requests whose `redirect_uri` is not a valid URL,
